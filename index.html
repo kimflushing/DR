@@ -80,8 +80,8 @@ const PLUM=svgBg(`<svg xmlns="http://www.w3.org/2000/svg" width="170" height="17
 TH.find(t=>t.n==='단풍').bg=MAPLE+',linear-gradient(160deg,#FFF1DE,#F8D9B8)';
 TH.find(t=>t.n==='매화').bg=PLUM+',linear-gradient(160deg,#1E1822,#33263A)';
 const FO=[['Noto Sans KR','Noto Sans KR'],['고운돋움','Gowun Dodum'],['명조','Nanum Myeongjo'],['주아','Jua']];
-const SEC={dream:[['드림주',['설정','외모','기타']],['드림캐',['설정','외모','기타']],['AU'],['타임라인'],['커미션'],['댓글']],
-char:[['기본 정보',['기본 정보','외모','기타']],['설정',['설정','서사','모티브']],['AU'],['타임라인'],['커미션'],['댓글']]};
+const SEC={dream:[['드림주',['설정','외모','기타']],['드림캐',['설정','외모','기타']],['AU'],['타임라인'],['관계도'],['커미션'],['댓글']],
+char:[['기본 정보',['기본 정보','외모','기타']],['설정',['설정','서사','모티브']],['AU'],['타임라인'],['관계도'],['커미션'],['댓글']]};
 const S={view:'login',mode:'in',kind:'dream',items:[],friends:[],cur:null,tab:0,q:'',comm:[],me:null,nick:'',
 theme:+localStorage.getItem('th')||0,font:+localStorage.getItem('fo')||0};
 
@@ -115,7 +115,7 @@ async function boot(){const {data:{session}}=await sb.auth.getSession();if(!sess
  const ids=(fr.data||[]).map(x=>x.friend_id);
  S.friends=ids.length?((await sb.from('profiles').select('*').in('id',ids)).data||[]):[];
  S.pets={};((await sb.from('pets').select('*').eq('user_id',id)).data||[]).forEach(p=>S.pets[p.kind]=p);
- await loadPots();await loadNotif();if(!S.iv)S.iv=setInterval(loadNotif,30000);go(S.locked?'lock':'home');if(!S.locked)annivAlert();}
+ await loadPots();await loadNotif();if(!S.iv)S.iv=setInterval(loadNotif,30000);go(S.rec?'recover':S.locked?'lock':'home');if(!S.locked&&!S.rec)annivAlert();}
 async function logout(){clearInterval(S.iv);S.iv=0;await sb.auth.signOut();S.me=null;go('login');}
 
 /* ---------- 목록 / 검색 (입력칸은 다시 그리지 않아서 한글이 끊기지 않아요) ---------- */
@@ -144,7 +144,7 @@ async function create(){const name=$('#an').value.trim();if(!name)return ts('이
 /* ---------- 상세 ---------- */
 const auRow=r=>`<div class="c au"><input class="in" style="background:transparent;padding:0;font-weight:700" placeholder="AU 이름 (제목)" value="${esc(r.t)}"><textarea class="in" placeholder="AU 설정 (본문)">${esc(r.b)}</textarea></div>`;
 function addAu(){$('#aul').insertAdjacentHTML('beforeend',auRow({t:'',b:''}));}
-async function saveData(silent){const it=S.cur,tb=SEC[it.kind][S.tab];if(tb[0]==='커미션'||tb[0]==='댓글')return;
+async function saveData(silent){const it=S.cur,tb=SEC[it.kind][S.tab];if(tb[0]==='커미션'||tb[0]==='댓글'||tb[0]==='관계도')return;
  const d=structuredClone(it.data||{});
  if(tb[0]==='AU')d.au=[...document.querySelectorAll('.au')].map(e=>({t:e.querySelector('input').value,b:e.querySelector('textarea').value}));
  else if(tb[0]==='타임라인')d.tl=[...document.querySelectorAll('.tl')].map(e=>({d:e.querySelector('input[type=date]').value,t:e.querySelector('.tt').value,b:e.querySelector('textarea').value})).filter(x=>x.t||x.b);
@@ -179,7 +179,7 @@ async function saveComm(){try{const c=S.cm,paths=[...c.image_paths];for(const f 
 async function delComm(){await sb.from('commissions').delete().eq('id',S.cm.id);await loadComm();closeModal();render();ts('삭제했어요');}
 
 /* ---------- 설정값 ---------- */
-S.dark=+localStorage.getItem('dk')||0;S.pin=localStorage.getItem('pin')||'';S.locked=!!S.pin;S.pots=[];S.pm=[];S.gal=[];S.nt={inv:0,msg:{},cm:[]};S.msgs=[];S.rs={};S.sort='new';S.tag='';S.room='';
+S.dark=+localStorage.getItem('dk')||0;S.pin=localStorage.getItem('pin')||'';S.locked=!!S.pin;S.pots=[];S.pm=[];S.gal=[];S.nt={inv:0,fr:0,msg:{},cm:[]};S.rec=/type=recovery/.test(location.hash);S.rin=[];S.rout=[];S.rnick={};S.msgs=[];S.rs={};S.sort='new';S.tag='';S.room='';
 
 /* ---------- 타임라인 ---------- */
 function tlRow(r){return `<div class="c tl"><input type="date" class="in" style="background:transparent;padding:0;min-height:34px" value="${esc(r.d||'')}"><input class="in tt" style="background:transparent;padding:0;font-weight:700" placeholder="사건 제목" value="${esc(r.t||'')}"><textarea class="in" placeholder="내용">${esc(r.b||'')}</textarea></div>`;}
@@ -219,7 +219,7 @@ function settingsModal(keep){const y=keep&&$('.sh')?$('.sh').scrollTop:0;
  modal('설정',`<div class="c"><b>테마</b><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px">${TH.map((t,i)=>`<button onclick="setTh(${i})" style="border:3px solid ${S.theme===i?'var(--acc)':'transparent'};border-radius:14px;height:60px;cursor:pointer;color:${t.d?'#fff':'#2A2438'};font:inherit;font-size:12px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;background:${t.bg}${t.sz?';background-size:'+t.sz:''}">${t.n}</button>`).join('')}</div></div>
  <div class="c"><b>폰트</b><div class="r" style="margin-top:8px;flex-wrap:wrap">${FO.map((f,i)=>`<button class="b ${S.font===i?'p':''}" style="font-family:'${f[1]}'" onclick="setFo(${i})">${f[0]}</button>`).join('')}</div></div>
  <div class="g2"><button class="b" onclick="setDark()">${S.dark?'다크모드 끄기':'다크모드 켜기'}</button><button class="b" onclick="lockModal()">${S.pin?'잠금 해제하기':'비밀번호 잠금'}</button><button class="b" onclick="backup()">JSON 백업</button><label class="b" style="display:flex;align-items:center;justify-content:center;cursor:pointer">JSON 복원<input type="file" accept=".json,application/json" hidden onchange="restore(this)"></label></div>
- <button class="b" onclick="closeModal();logout()">로그아웃</button>`);
+ <button class="b" onclick="closeModal();logout()">로그아웃</button><button class="b" onclick="delAcctModal()">계정 삭제</button>`);
  if(y)$('.sh').scrollTop=y;}
 
 /* ---------- JSON 백업 / 복원 ---------- */
@@ -229,7 +229,7 @@ async function backup(){try{const ids=S.items.map(i=>i.id),cm=ids.length?((await
 async function restore(el){const f=el.files[0];if(!f||!confirm('백업 파일의 내용을 이 계정에 추가할까요? (기존 내용은 지워지지 않아요)'))return;
  try{const d=JSON.parse(await f.text()),map={},added=[];
   for(const it of d.items||[]){const {id,created_at,owner,...r}=it,{data,error}=await sb.from('items').insert({...r,owner:S.me.id}).select().single();if(error)throw error;map[id]=data.id;added.push(data);S.items.push(data);}
-  for(const it of added){const rel=(it.data&&it.data.rel)||[];if(rel.length){const nd={...it.data,rel:rel.map(r=>({...r,to:map[r.to]||r.to}))};await sb.from('items').update({data:nd}).eq('id',it.id);it.data=nd;}}
+  for(const it of added){const rel=(it.data&&it.data.rel)||[];if(rel.length){const nd={...it.data,rel:rel.map(r=>({...r,a:map[r.a]||r.a,b:map[r.b]||r.b,to:map[r.to]||r.to}))};await sb.from('items').update({data:nd}).eq('id',it.id);it.data=nd;}}
   for(const c of d.commissions||[]){if(!map[c.item_id])continue;const {id,created_at,...r}=c;await sb.from('commissions').insert({...r,item_id:map[c.item_id]});}
   for(const p of d.pets||[]){const q={user_id:S.me.id,kind:p.kind,name:p.name,love:p.love,food:p.food,energy:p.energy};S.pets[p.kind]=q;await sb.from('pets').upsert(q,{onConflict:'user_id,kind'});}
    render();ts('복원했어요');}catch(e){ts('복원하지 못했어요: '+e.message);}}
@@ -237,7 +237,7 @@ async function restore(el){const f=el.files[0];if(!f||!confirm('백업 파일의
 /* ---------- 홈 ---------- */
 function homeExtra(){const invN=(S.pm||[]).filter(m=>m.user_id===S.me.id&&m.status==='invited').length,now=Date.now(),L=S.items.filter(i=>i.started_on).map(i=>{const n=Math.floor((now-new Date(i.started_on))/864e5)+1,m=Math.ceil(n/100)*100;return{i,m,left:m-n,n};}).filter(x=>x.n>=1).sort((a,b)=>a.left-b.left).slice(0,2);
  const rec=S.items.slice(0,2),pins=S.items.filter(isPin).slice(0,4),nt=S.nt,msgN=Object.values(nt.msg).reduce((a,b)=>a+b,0),
- news=invN||msgN||nt.cm.length?`<div class="c" style="padding:10px 14px;font-size:13px"><b>새 소식</b><div class="tabs" style="margin-top:6px">${invN?`<button class="b s" onclick="openPots()">팟 초대 ${invN}건</button>`:''}${msgN?`<button class="b s" onclick="openPots()">팟 새 메시지 ${msgN}개</button>`:''}${nt.cm.length?`<button class="b s" onclick="cmNewModal()">새 댓글 ${nt.cm.length}개</button>`:''}</div></div>`:'',
+ news=invN||msgN||nt.cm.length||nt.fr?`<div class="c" style="padding:10px 14px;font-size:13px"><b>새 소식</b><div class="tabs" style="margin-top:6px">${nt.fr?`<button class="b s" onclick="toProfile()">친구 요청 ${nt.fr}건</button>`:''}${invN?`<button class="b s" onclick="openPots()">팟 초대 ${invN}건</button>`:''}${msgN?`<button class="b s" onclick="openPots()">팟 새 메시지 ${msgN}개</button>`:''}${nt.cm.length?`<button class="b s" onclick="cmNewModal()">새 댓글 ${nt.cm.length}개</button>`:''}</div></div>`:'',
  pinC=pins.length?`<div class="c" style="padding:10px 14px;font-size:13px"><b>고정한 항목</b><div class="tabs" style="margin-top:6px">${pins.map(i=>`<button class="b s" onclick="openItem('${i.id}')">★ ${esc(i.name)}</button>`).join('')}</div></div>`:'';
  return `${news}${pinC}<button class="b p" style="height:52px;font-size:16px" onclick="openPots()">팟 만들기 · 초대${invN?' ('+invN+'건 도착)':''}</button><div class="r"><button class="b" style="min-height:38px;font-size:13px" onclick="openGal()">갤러리</button><button class="b" style="min-height:38px;font-size:13px" onclick="go('anniv')">기념일</button></div><div class="c" style="padding:10px 14px;font-size:13px"><b>다가오는 기념일</b>${L.map(x=>`<div class="row" style="margin-top:4px"><span>${esc(x.i.name)} ${x.m}일</span><span class="t">${x.left?'D-'+x.left:'오늘!'}</span></div>`).join('')||'<div class="t" style="margin-top:4px">디데이를 넣으면 100일 단위 기념일을 알려 줘요</div>'}</div>
  <div class="c" style="padding:10px 14px;font-size:13px"><b>최근 추가</b>${rec.map(i=>`<div class="row" style="margin-top:4px"><span>${esc(i.name)}</span><span class="t">${i.kind==='dream'?'드림':'자캐'}</span></div>`).join('')||'<div class="t" style="margin-top:4px">아직 아무것도 없어요</div>'}</div>`;}
@@ -277,6 +277,7 @@ async function ftab(i){S.ft=i;const n=SEC[S.fi.kind][i][0];
  if(n==='커미션')S.fcomm=(await sb.from('commissions').select('*').eq('item_id',S.fi.id).order('created_at')).data||[];
  if(n==='댓글')await loadCm(S.fi.id,S.fi.owner);render();}
 function roView(it,tb){const d=it.data||{},n=tb[0];
+ if(n==='관계도')return roRel(it);
  if(n==='댓글')return cmView();
  if(n==='AU'){const L=(d.au||[]).filter(x=>x.t||x.b);return L.map(x=>`<div class="c"><b>${esc(x.t)}</b><div style="white-space:pre-wrap;font-size:14px;margin-top:4px">${esc(x.b)}</div></div>`).join('')||'<div class="t">아직 비어 있어요</div>';}
  if(n==='타임라인'){const L=(d.tl||[]).slice().sort((a,b)=>(a.d||'').localeCompare(b.d||''));return L.map(x=>`<div class="c"><div class="t">${esc(x.d||'')}</div><b>${esc(x.t)}</b><div style="white-space:pre-wrap;font-size:14px;margin-top:4px">${esc(x.b)}</div></div>`).join('')||'<div class="t">아직 비어 있어요</div>';}
@@ -319,8 +320,41 @@ async function ptab(i){await potSaveDom(1);clearInterval(S.mp);S.pt=i;
 async function potPatch(x){const p=S.pot,d={...(p.data||{}),...x};const {error}=await sb.from('pots').update({data:d}).eq('id',p.id);if(error)return ts('저장하지 못했어요');p.data=d;render();}
 async function relAdd2(){const a=$('#ra').value,b=$('#rb').value,l=$('#rl2').value.trim();if(a===b)return ts('서로 다른 구성원을 골라 주세요');if(!l)return ts('관계를 적어 주세요');await potPatch({rel:[...((S.pot.data||{}).rel||[]),{a,b,l}]});}
 async function relDel2(i){const r=[...((S.pot.data||{}).rel||[])];r.splice(i,1);await potPatch({rel:r});}
+const RC=['#C2456B','#2F6FB0','#2E8B6A','#B7791F','#7A5AC8','#D2691E'];
+function relGraphN(NODES,RL){const ids=NODES.map(m=>m.id),R=RL.filter(r=>ids.includes(r.a)&&ids.includes(r.b));
+ const adj={};ids.forEach(x=>adj[x]=[]);R.forEach(r=>{adj[r.a].push(r.b);adj[r.b].push(r.a);});
+ const order=[],seen={},dfs=x=>{if(seen[x])return;seen[x]=1;order.push(x);adj[x].slice().sort((p,q)=>adj[q].length-adj[p].length).forEach(dfs);};
+ ids.slice().sort((x,y)=>adj[y].length-adj[x].length).forEach(dfs);
+ const n=order.length,Rad=n>1?Math.max(105,n*17):0,k=Math.max(1,Rad/110),W=2*(Rad+84*k),c=W/2,nr=24*k,fs=11*k,pos={};
+ order.forEach((id,q)=>{const a=2*Math.PI*q/n-Math.PI/2,m=NODES.find(x=>x.id===id);pos[id]={x:c+Rad*Math.cos(a),y:c+Rad*Math.sin(a),ox:c+(Rad+46*k)*Math.cos(a),oy:c+(Rad+46*k)*Math.sin(a),n:m.n};});
+ const grp={};R.forEach(r=>{const g=[r.a,r.b].sort().join('|');(grp[g]=grp[g]||[]).push(r);});
+ const placed=[],E=[];
+ R.forEach((r,ei)=>{const G=grp[[r.a,r.b].sort().join('|')],off=(G.indexOf(r)-(G.length-1)/2)*30*k,P=pos[r.a],Q=pos[r.b],dx=Q.x-P.x,dy=Q.y-P.y,L=Math.hypot(dx,dy)||1,
+  Cx=(P.x+Q.x)/2-dy/L*off*2,Cy=(P.y+Q.y)/2+dx/L*off*2,pt=t=>({x:(1-t)*(1-t)*P.x+2*(1-t)*t*Cx+t*t*Q.x,y:(1-t)*(1-t)*P.y+2*(1-t)*t*Cy+t*t*Q.y}),
+  w=Math.max(30*k,r.l.length*(fs+1)+14*k),h=20*k;let pick=null;
+  const cand=[];for(let u=0;u<=40;u++)cand.push(.5+(u%2?1:-1)*Math.ceil(u/2)*.0175);
+  let best=1e9;for(const t of cand){const pp=pt(t);
+   const sc=placed.filter(b=>Math.abs(b.x-pp.x)<(b.w+w)/2+3&&Math.abs(b.y-pp.y)<(b.h+h)/2+3).length*10+order.filter(id=>Math.hypot(pos[id].x-pp.x,pos[id].y-pp.y)<nr+h/2+4).length*10+Math.abs(t-.5);
+   if(sc<best){best=sc;pick=pp;if(sc<1)break;}}
+  placed.push({x:pick.x,y:pick.y,w,h});E.push({r,P,Q,Cx,Cy,pick,w,h,col:RC[ei%RC.length]});});
+ const svg=`<svg viewBox="0 0 ${W} ${W}" style="width:100%;background:var(--card);border-radius:16px">${E.map(e=>`<path d="M${e.P.x} ${e.P.y}Q${e.Cx} ${e.Cy} ${e.Q.x} ${e.Q.y}" stroke="${e.col}" stroke-width="${2.2*k}" fill="none"/>`).join('')}${order.map(id=>{const q=pos[id];return `<circle cx="${q.x}" cy="${q.y}" r="${nr}" fill="var(--acc)"/><text x="${q.x}" y="${q.y+fs*.45}" font-size="${fs*1.3}" font-weight="700" text-anchor="middle" fill="var(--oa)">${esc([...q.n][0]||'')}</text><text x="${q.ox}" y="${q.oy+fs*.35}" font-size="${fs*1.1}" text-anchor="middle" fill="var(--ink)">${esc(q.n.length>7?q.n.slice(0,7)+'…':q.n)}</text>`;}).join('')}${E.map(e=>`<rect x="${e.pick.x-e.w/2}" y="${e.pick.y-e.h/2}" width="${e.w}" height="${e.h}" rx="${10*k}" fill="var(--bg2)" stroke="${e.col}" stroke-width="${1.5*k}"/><text x="${e.pick.x}" y="${e.pick.y+fs*.35}" font-size="${fs}" text-anchor="middle" fill="var(--ink)">${esc(e.r.l)}</text>`).join('')}</svg>`;
+ return {svg,rows:R.map((r,ei)=>({i:r.i,l:r.l,an:pos[r.a].n,bn:pos[r.b].n,c:RC[ei%RC.length]}))};}
+function relGraph(A,d){return relGraphN(A.map(m=>({id:m.id,n:m.item_name})),(d.rel||[]).map((r,i)=>({...r,i})));}
+const relRow=(r,fn)=>`<div class="c row"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${r.c};margin-right:6px"></i>${esc(r.an)} ↔ ${esc(r.bn)} · ${esc(r.l)}</span>${fn?`<button class="b s" onclick="${fn}(${r.i})">삭제</button>`:''}</div>`;
+const itemRelData=it=>((it.data&&it.data.rel)||[]).map((r,i)=>({a:r.a||it.id,b:r.b||r.to,l:r.l||'',i}));
+function itemRel(it){const R=itemRelData(it),nm=id=>id===it.id?it.name:((S.items.find(x=>x.id===id)||{}).name||''),ids=[it.id];
+ R.forEach(r=>[r.a,r.b].forEach(x=>{if(x&&!ids.includes(x)&&nm(x))ids.push(x);}));
+ const g=relGraphN(ids.map(id=>({id,n:nm(id)})),R),opt=sel=>S.items.map(o=>`<option value="${o.id}"${o.id===sel?' selected':''}>${esc(o.name)}${o.id===it.id?' (이 항목)':''}</option>`).join('');
+ return g.svg+g.rows.map(r=>relRow(r,'itemRelDel')).join('')+(S.items.length>1?`<div class="c" style="display:flex;flex-direction:column;gap:8px"><select id="ia" class="in" style="background:var(--soft)">${opt(it.id)}</select><select id="ib" class="in" style="background:var(--soft)">${opt(S.items.find(o=>o.id!==it.id).id)}</select><input id="il" class="in" style="background:var(--soft)" placeholder="관계 (예: 연인, 라이벌, 친구)"><button class="b p" onclick="itemRelAdd()">+ 관계 추가</button></div><div class="t">두 칸에서 누구와 누구의 관계인지 고르면, 이 항목이 아닌 둘 사이도 이을 수 있어요.</div>`:'<div class="t">다른 드림이나 자캐를 먼저 만들면 관계를 이을 수 있어요</div>');}
+async function itemRelSave(r){const it=S.cur,d=structuredClone(it.data||{});d.rel=r;const {error}=await sb.from('items').update({data:d}).eq('id',it.id);if(error)return ts('저장하지 못했어요');it.data=d;render();}
+function itemRelAdd(){const a=$('#ia').value,b=$('#ib').value,l=$('#il').value.trim();if(a===b)return ts('서로 다른 둘을 골라 주세요');if(!l)return ts('관계를 적어 주세요');itemRelSave([...((S.cur.data||{}).rel||[]),{a,b,l}]);}
+function itemRelDel(i){const r=[...((S.cur.data||{}).rel||[])];r.splice(i,1);itemRelSave(r);}
+function roRel(it){const R=itemRelData(it),pool=[...(S.fitems||[]),...S.items],nm=id=>id===it.id?it.name:((pool.find(x=>x.id===id)||{}).name||'비공개'),ids=[it.id];
+ R.forEach(r=>[r.a,r.b].forEach(x=>{if(x&&!ids.includes(x))ids.push(x);}));
+ const g=relGraphN(ids.map(id=>({id,n:nm(id)})),R);return R.length?g.svg+g.rows.map(r=>relRow(r,'')).join(''):'<div class="t">아직 비어 있어요</div>';}
 const exRow=r=>`<div class="c ex"><input class="in" style="background:transparent;padding:0;font-weight:700" placeholder="제목 (예: 규칙, 장소, 사건)" value="${esc(r.t||'')}"><textarea class="in" placeholder="내용">${esc(r.b||'')}</textarea></div>`;
 function V3(v){
+ if(v==='recover')return `<div style="padding-top:30px;display:flex;flex-direction:column;gap:12px"><h1>새 비밀번호</h1><input id="np2" class="in" type="password" placeholder="새 비밀번호 (6자 이상)" autocomplete="new-password"><button class="b p" onclick="setNewPw()">변경하기</button></div>`;
  if(v==='fitem'){const it=S.fi,T=SEC[it.kind],tb=T[S.ft];return `<div class="r"><button class="b" onclick="go('${S.fback||'friend'}')">← 뒤로</button></div>
   <div class="cv im" style="background:${cg(it)}">${im(it)}<div style="position:absolute;inset:0;background:linear-gradient(transparent 40%,rgba(0,0,0,.45))"></div><div style="position:relative;display:flex;flex-direction:column"><b style="font-size:22px">${esc(it.name)}</b><span>${dday(it.started_on)} ${it.kind==='dream'&&it.pair_name?'· '+esc(it.pair_name):''}</span><span style="font-size:12px">${esc(it.hashtags)}</span></div></div>
   <div class="tabs">${T.map((x,i)=>`<button class="b ${i===S.ft?'p':''}" onclick="ftab(${i})">${x[0]}</button>`).join('')}</div>${roView(it,tb)}`;}
@@ -332,28 +366,38 @@ function V3(v){
  if(v==='pot'){const p=S.pot,me=S.me.id,d=p.data||{},M=S.pm.filter(m=>m.pot_id===p.id),A=M.filter(m=>m.status==='accepted'),isO=p.owner===me;let body;
   if(S.pt===0)body=`<div class="g2"><button class="c add" onclick="potAddModal()"><div style="font-size:30px">+</div>구성원 초대</button>${M.map(m=>`<div class="c cd"><button class="cd" style="display:block;width:100%;background:none" onclick="openMember('${m.id}')"><div class="im" style="height:100px;background:${cg({name:m.item_name})}">${im(m)}</div><div class="cb"><b>${esc(m.item_name)}</b><div class="t">${m.item_kind==='dream'?'드림':'자캐'} · ${esc(m.owner_nick)}${m.status==='invited'?' · 초대 중':''}</div></div></button>${(isO||m.invited_by===me||m.user_id===me)?`<button class="b s" style="width:100%;border-radius:0" onclick="potRm('${m.id}')">빼기</button>`:''}</div>`).join('')}</div>`;
   else if(S.pt===1)body=`<div class="c"><div class="t">세계관</div><textarea id="pw2" class="in" style="min-height:220px" placeholder="이 팟의 세계관을 자유롭게 적어 주세요">${esc(d.world||'')}</textarea></div><button class="b p" onclick="potSaveDom()">저장</button>`;
-  else if(S.pt===2){const n=A.length,cx=170,cy=140,pos={};A.forEach((m,i)=>{const a=2*Math.PI*i/Math.max(n,1)-Math.PI/2;pos[m.id]={x:cx+(n>1?110:0)*Math.cos(a),y:cy+(n>1?95:0)*Math.sin(a),n:m.item_name};});
-   const R=(d.rel||[]).map((r,i)=>({...r,i})).filter(r=>pos[r.a]&&pos[r.b]);
-   body=`<svg viewBox="0 0 340 280" style="width:100%;background:var(--card);border-radius:16px">${R.map(r=>`<line x1="${pos[r.a].x}" y1="${pos[r.a].y}" x2="${pos[r.b].x}" y2="${pos[r.b].y}" stroke="var(--acc)" stroke-width="2"/><text x="${(pos[r.a].x+pos[r.b].x)/2}" y="${(pos[r.a].y+pos[r.b].y)/2-4}" font-size="11" text-anchor="middle" fill="var(--mute)">${esc(r.l)}</text>`).join('')}${A.map(m=>`<circle cx="${pos[m.id].x}" cy="${pos[m.id].y}" r="26" fill="var(--acc)"/><text x="${pos[m.id].x}" y="${pos[m.id].y+4}" font-size="11" font-weight="700" text-anchor="middle" fill="var(--oa)">${esc(m.item_name.slice(0,5))}</text>`).join('')}</svg>
-   ${R.map(r=>`<div class="c row"><span>${esc(pos[r.a].n)} ↔ ${esc(pos[r.b].n)} · ${esc(r.l)}</span><button class="b s" onclick="relDel2(${r.i})">삭제</button></div>`).join('')}
-   ${n>1?`<div class="c" style="display:flex;flex-direction:column;gap:8px"><select id="ra" class="in" style="background:var(--soft)">${A.map(m=>`<option value="${m.id}">${esc(m.item_name)}</option>`).join('')}</select><select id="rb" class="in" style="background:var(--soft)">${A.map(m=>`<option value="${m.id}">${esc(m.item_name)}</option>`).join('')}</select><input id="rl2" class="in" style="background:var(--soft)" placeholder="관계 (예: 연인, 라이벌, 친구)"><button class="b p" onclick="relAdd2()">+ 관계 추가</button></div>`:'<div class="t">참여를 수락한 구성원이 2명 이상이면 관계를 이을 수 있어요</div>'}`;}
+  else if(S.pt===2){const g=relGraph(A,d),n=A.length,opt=A.map(m=>`<option value="${m.id}">${esc(m.item_name)}</option>`).join('');
+   body=g.svg+g.rows.map(r=>`<div class="c row"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${r.c};margin-right:6px"></i>${esc(r.an)} ↔ ${esc(r.bn)} · ${esc(r.l)}</span><button class="b s" onclick="relDel2(${r.i})">삭제</button></div>`).join('')+
+   (n>1?`<div class="c" style="display:flex;flex-direction:column;gap:8px"><select id="ra" class="in" style="background:var(--soft)">${opt}</select><select id="rb" class="in" style="background:var(--soft)">${opt}</select><input id="rl2" class="in" style="background:var(--soft)" placeholder="관계 (예: 연인, 라이벌, 친구)"><button class="b p" onclick="relAdd2()">+ 관계 추가</button></div>`:'<div class="t">참여를 수락한 구성원이 2명 이상이면 관계를 이을 수 있어요</div>');}
   else if(S.pt===3)body=`<div id="exl" style="display:flex;flex-direction:column;gap:10px">${((d.extra&&d.extra.length)?d.extra:[{}]).map(exRow).join('')}</div><button class="b" onclick="$('#exl').insertAdjacentHTML('beforeend',exRow({}))">+ 칸 추가</button><button class="b p" onclick="potSaveDom()">저장</button><div class="t">제목과 내용을 모두 지우고 저장하면 그 칸이 삭제돼요.</div>`;
   else body=msgrView(A);
   return `<div class="row"><button class="b" onclick="potBack()">← 팟</button><button class="b" onclick="${isO?'potDel()':'potLeave()'}">${isO?'팟 삭제':'나가기'}</button></div><div class="c"><b style="font-size:20px">${esc(p.name)}</b><div class="t">구성원 ${A.length}명${M.length>A.length?' · 초대 중 '+(M.length-A.length)+'명':''}</div></div>
   <div class="tabs">${['구성원','세계관','관계','자유 칸','메신저'].map((x,i)=>`<button class="b ${i===S.pt?'p':''}" onclick="ptab(${i})">${x}</button>`).join('')}</div>${body}`;}
 }
 
+/* ---------- 비밀번호 찾기 · 계정 삭제 ---------- */
+async function resetPw(){const em=$('#em').value.trim();if(!em)return ts('위에 이메일을 먼저 입력해 주세요');
+ const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});ts(error?'메일을 보내지 못했어요':'비밀번호 재설정 메일을 보냈어요. 메일함을 확인해 주세요');}
+async function setNewPw(){const v=$('#np2').value;if(v.length<6)return ts('6자 이상 입력해 주세요');
+ const {error}=await sb.auth.updateUser({password:v});if(error)return ts('변경하지 못했어요: '+error.message);
+ S.rec=false;history.replaceState(null,'',location.pathname);ts('비밀번호를 바꿨어요');await boot();}
+function delAcctModal(){modal('계정 삭제','<div style="font-size:14px;line-height:1.6">계정을 삭제하면 드림, 자캐, 팟, 메시지, 댓글, 친구, 올린 사진이 모두 사라지고 <b>되돌릴 수 없어요.</b> 필요하면 먼저 설정에서 JSON 백업을 받아 두세요.</div><input id="dl" class="in" placeholder="확인을 위해 &quot;탈퇴&quot;라고 입력"><button class="b p" onclick="delAccount()">계정 영구 삭제</button>');}
+async function delAccount(){if($('#dl').value.trim()!=='탈퇴')return ts('"탈퇴"를 정확히 입력해 주세요');
+ try{const id=S.me.id,{data}=await sb.storage.from('images').list(id,{limit:1000});if(data&&data.length)await sb.storage.from('images').remove(data.map(f=>id+'/'+f.name));}catch(e){}
+ const {error}=await sb.rpc('delete_my_account');if(error)return ts('삭제하지 못했어요: '+error.message);
+ localStorage.clear();closeModal();clearInterval(S.iv);S.iv=0;try{await sb.auth.signOut();}catch(e){}S.me=null;go('login');ts('계정을 삭제했어요');}
+
 /* ---------- 알림 ---------- */
-const ntTotal=()=>(S.nt.inv||0)+Object.values(S.nt.msg||{}).reduce((a,b)=>a+b,0)+(S.nt.cm||[]).length;
+const ntTotal=()=>(S.nt.fr||0)+(S.nt.inv||0)+Object.values(S.nt.msg||{}).reduce((a,b)=>a+b,0)+(S.nt.cm||[]).length;
 function updateBadges(){const d=$('#dot');if(d)d.classList.toggle('on',ntTotal()>0);}
 async function loadNotif(){if(!S.me)return;try{let t0=+localStorage.getItem('seen_t0');if(!t0){t0=Date.now();localStorage.setItem('seen_t0',t0);}
  const sc=+localStorage.getItem('seen_cm')||t0,ids=S.items.map(i=>i.id),me=S.me.id;
- const [iv,m,c]=await Promise.all([sb.from('pot_members').select('id').eq('user_id',me).eq('status','invited'),
+ const [iv,m,c,fq]=await Promise.all([sb.from('pot_members').select('id').eq('user_id',me).eq('status','invited'),
   sb.from('pot_messages').select('pot_id,sender_user,created_at').order('created_at',{ascending:false}).limit(300),
-  ids.length?sb.from('item_comments').select('*').in('item_id',ids).neq('user_id',me).gt('created_at',new Date(sc).toISOString()).order('created_at',{ascending:false}).limit(50):Promise.resolve({data:[]})]);
+  ids.length?sb.from('item_comments').select('*').in('item_id',ids).neq('user_id',me).gt('created_at',new Date(sc).toISOString()).order('created_at',{ascending:false}).limit(50):Promise.resolve({data:[]}),sb.from('friend_requests').select('id').eq('to_user',me)]);
  const seen=JSON.parse(localStorage.getItem('seen_pot')||'{}'),msg={};
  (m.data||[]).forEach(x=>{if(x.sender_user!==me&&new Date(x.created_at).getTime()>(seen[x.pot_id]||t0))msg[x.pot_id]=(msg[x.pot_id]||0)+1;});
- const old=ntTotal();S.nt={inv:(iv.data||[]).length,msg,cm:c.data||[]};
+ const old=ntTotal();S.nt={inv:(iv.data||[]).length,fr:(fq.data||[]).length,msg,cm:c.data||[]};
  if(ntTotal()>old&&document.hidden&&'Notification' in window&&Notification.permission==='granted')new Notification('드림 아카이브',{body:'새 소식이 있어요'});
  if(S.view==='home'||S.view==='pots'){if(S.view==='pots')await loadPots();render();}else updateBadges();}catch(e){}}
 function cmNewModal(){const L=S.nt.cm;modal('새 댓글',L.map(x=>`<div class="c"><div class="t">${esc((S.items.find(i=>i.id===x.item_id)||{}).name||'')} · ${esc(x.nick)}</div><div>${esc(x.body||x.emoji)}</div></div>`).join('')||'<div class="t">새 댓글이 없어요</div>');
@@ -370,16 +414,25 @@ function dotFor(room){const t=S.rs[S.as+'|'+room]||S.prevSeen||0;return S.msgs.s
 function mHead(){const A=S.pm.filter(m=>m.pot_id===S.pot.id&&m.status==='accepted'),mine=msgState(A),others=A.filter(m=>m.id!==S.as);
  return `<div class="t">지금 말하는 캐릭터</div><div class="tabs">${mine.map(m=>`<button class="b ${S.as===m.id?'p':''}" onclick="setAs('${m.id}')">${esc(m.item_name)}</button>`).join('')}</div><div class="t">대화방 (단체 또는 1:1)</div><div class="tabs"><button class="b ${!S.room?'p':''}" onclick="setRoom('')">단체${dotFor('')}</button>${others.map(m=>`<button class="b ${S.room===m.id?'p':''}" onclick="setRoom('${m.id}')">${esc(m.item_name)}${dotFor(m.id)}</button>`).join('')}</div>`;}
 function msgsHtml(){const L=S.msgs.filter(x=>S.room?((x.from_member===S.as&&x.to_member===S.room)||(x.from_member===S.room&&x.to_member===S.as)):!x.to_member);
- return L.map(x=>{const mine=x.sender_user===S.me.id;return `<div style="display:flex;flex-direction:column;align-items:${mine?'flex-end':'flex-start'}"><span class="t">${esc(x.from_name)} · ${new Date(x.created_at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}</span><div style="max-width:80%;padding:8px 12px;border-radius:14px;background:${mine?'var(--acc)':'var(--soft)'};color:${mine?'var(--oa)':'var(--ink)'};white-space:pre-wrap;font-size:14px">${esc(x.body)}</div></div>`;}).join('')||'<div class="t">아직 메시지가 없어요. 첫 대사를 보내 보세요</div>';}
+ return L.map(x=>{const mine=x.sender_user===S.me.id;return `<div style="display:flex;flex-direction:column;align-items:${mine?'flex-end':'flex-start'}"><span class="t">${esc(x.from_name)} · ${new Date(x.created_at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}</span><div style="max-width:80%;padding:8px 12px;border-radius:14px;background:${mine?'var(--acc)':'var(--soft)'};color:${mine?'var(--oa)':'var(--ink)'};white-space:pre-wrap;font-size:14px">${x.image_path?`<img src="${esc(pub(x.image_path))}" alt="" style="max-width:100%;border-radius:10px;display:block;cursor:pointer" onclick="showImg('${x.image_path}')">`:''}${esc(x.body)}${x.edited?' <span class="t" style="color:inherit;opacity:.8">(수정됨)</span>':''}</div>${mine?`<div style="display:flex;gap:4px;margin-top:2px">${x.body&&!x.image_path?`<button class="b s" onclick="msgEdit('${x.id}')">수정</button>`:''}<button class="b s" onclick="msgDel('${x.id}')">삭제</button></div>`:''}</div>`;}).join('')||'<div class="t">아직 메시지가 없어요. 첫 대사를 보내 보세요</div>';}
 function msgrView(A){const mine=msgState(A);if(!mine.length)return '<div class="t">내 드림이나 자캐가 팟에 들어와 있어야 그 캐릭터로 메시지를 보낼 수 있어요. 구성원 탭에서 내 항목을 넣어 주세요.</div>';
  return `<div class="c" id="mhead" style="display:flex;flex-direction:column;gap:6px">${mHead()}</div><div id="msgs" class="c" style="height:320px;overflow:auto;display:flex;flex-direction:column;gap:8px">${msgsHtml()}</div>
- <div class="r"><textarea id="mi" class="in" style="background:var(--card);padding:10px 14px;min-height:44px;flex:1" rows="1" maxlength="500" placeholder="${S.room?'1:1 메시지 보내기':'단체방에 보내기'}"></textarea><button class="b p" style="flex:0 0 auto" onclick="sendMsg()">보내기</button></div>`;}
+ <div class="r"><button class="b" onclick="const e=$('#emp');e.style.display=e.style.display==='none'?'flex':'none'">이모티콘</button><label class="b" style="display:flex;align-items:center;justify-content:center;cursor:pointer">사진 보내기<input type="file" accept="image/*" hidden onchange="sendImg(this)"></label></div><div id="emp" style="display:none;flex-wrap:wrap;gap:4px">${EMO.map(e=>`<button class="b s" style="min-height:38px;font-size:19px;flex:0 0 auto" onclick="addEmo('${e}')">${e}</button>`).join('')}</div><div class="r"><textarea id="mi" class="in" style="background:var(--card);padding:10px 14px;min-height:44px;flex:1" rows="1" maxlength="500" placeholder="${S.room?'1:1 메시지 보내기':'단체방에 보내기'}"></textarea><button class="b p" style="flex:0 0 auto" onclick="sendMsg()">보내기</button></div>`;}
 function mUI(){const h=$('#mhead'),e=$('#msgs');if(h)h.innerHTML=mHead();if(e){e.innerHTML=msgsHtml();e.scrollTop=e.scrollHeight;}const t=$('#mi');if(t)t.placeholder=S.room?'1:1 메시지 보내기':'단체방에 보내기';}
 function setAs(id){S.as=id;S.room='';S.rs[id+'|']=Date.now();mUI();}
 function setRoom(id){S.room=id;S.rs[S.as+'|'+id]=Date.now();mUI();}
 async function refreshMsgs(){if(S.view!=='pot'||S.pt!==4||!$('#msgs')){clearInterval(S.mp);return;}
- const n=S.msgs.length;await loadMsgs();markSeen();const e=$('#msgs');if(!e)return;
- if(S.msgs.length!==n){const near=e.scrollHeight-e.scrollTop-e.clientHeight<80;S.rs[S.as+'|'+(S.room||'')]=Date.now();e.innerHTML=msgsHtml();$('#mhead').innerHTML=mHead();if(near)e.scrollTop=e.scrollHeight;}}
+ const sg0=msgSig();await loadMsgs();markSeen();const e=$('#msgs');if(!e)return;
+ if(msgSig()!==sg0){const near=e.scrollHeight-e.scrollTop-e.clientHeight<80;S.rs[S.as+'|'+(S.room||'')]=Date.now();e.innerHTML=msgsHtml();$('#mhead').innerHTML=mHead();if(near)e.scrollTop=e.scrollHeight;}}
+const EMO=['😀','😂','🥹','😭','😍','🥰','😡','😱','🤔','😴','🙄','😏','❤️','💔','✨','🔥','🌸','🎉','👍','🙏'];
+const msgSig=()=>S.msgs.map(x=>x.id+(x.edited?1:0)+(x.body||'').length).join(',');
+function addEmo(e){const t=$('#mi');if(t){t.value+=e;t.focus();}}
+async function sendImg(el){const f=el.files[0];el.value='';if(!f)return;const m=S.pm.find(x=>x.id===S.as);if(!m)return ts('말할 캐릭터를 골라 주세요');
+ try{const path=await up(f),{error}=await sb.from('pot_messages').insert({pot_id:S.pot.id,from_member:S.as,to_member:S.room||null,from_name:m.item_name,body:'',image_path:path});if(error)throw error;await loadMsgs();mUI();}catch(e){ts('사진을 보내지 못했어요: '+e.message);}}
+function msgEdit(id){const x=S.msgs.find(m=>m.id===id);modal('메시지 수정',`<textarea id="me" class="in" style="background:var(--card);padding:10px 14px;min-height:90px" maxlength="500">${esc(x.body)}</textarea><button class="b p" onclick="msgSave('${id}')">저장</button>`);}
+async function msgSave(id){const v=$('#me').value.trim();if(!v)return ts('내용을 적어 주세요');const {error}=await sb.from('pot_messages').update({body:v,edited:true}).eq('id',id);if(error)return ts('수정하지 못했어요');closeModal();await loadMsgs();mUI();}
+async function msgDel(id){if(!confirm('이 메시지를 삭제할까요?'))return;const {error}=await sb.from('pot_messages').delete().eq('id',id);if(error)return ts('삭제하지 못했어요');await loadMsgs();mUI();}
+function showImg(pth){modal('사진',`<img src="${esc(pub(pth))}" alt="" style="width:100%;border-radius:12px">`);}
 async function sendMsg(){const v=$('#mi').value.trim();if(!v)return;const m=S.pm.find(x=>x.id===S.as);if(!m)return ts('말할 캐릭터를 골라 주세요');
  const {error}=await sb.from('pot_messages').insert({pot_id:S.pot.id,from_member:S.as,to_member:S.room||null,from_name:m.item_name,body:v});
  if(error)return ts('보내지 못했어요: '+error.message);$('#mi').value='';S.rs[S.as+'|'+(S.room||'')]=Date.now();await loadMsgs();mUI();}
@@ -408,13 +461,20 @@ function nameIt(){const v=$('#pn').value.trim();if(!v)return ts('이름을 입�
 
 /* ---------- 친구 / 건의 ---------- */
 let ft;
+async function loadReq(){const r=(await sb.from('friend_requests').select('*')).data||[];S.rin=r.filter(x=>x.to_user===S.me.id);S.rout=r.filter(x=>x.from_user===S.me.id);S.rnick={};const ids=S.rin.map(x=>x.from_user);
+ if(ids.length)((await sb.from('profiles').select('*').in('id',ids)).data||[]).forEach(p=>S.rnick[p.id]=p);S.nt.fr=S.rin.length;}
+async function reloadFriends(){const ids=((await sb.from('friends').select('friend_id').eq('user_id',S.me.id)).data||[]).map(x=>x.friend_id);S.friends=ids.length?((await sb.from('profiles').select('*').in('id',ids)).data||[]):[];}
+async function toProfile(){await loadReq();go('profile');}
 function fsearch(v){clearTimeout(ft);ft=setTimeout(async()=>{v=v.trim().replace(/[%_]/g,'');const r=$('#res');if(!r)return;
  if(!v){r.innerHTML='<div class="t">닉네임 일부를 입력하면 찾아드려요</div>';return;}
  const {data}=await sb.from('profiles').select('*').ilike('nickname','%'+v+'%').neq('id',S.me.id).limit(10);S.found=data||[];
- r.innerHTML=S.found.map(u=>`<div class="c row"><span style="display:flex;align-items:center;gap:10px">${fav(u,36)}<b>${esc(u.nickname)}</b></span>${S.friends.some(f=>f.id===u.id)?'<span class="t">추가됨</span>':`<button class="b p" onclick="addFr('${u.id}')">+ 추가</button>`}</div>`).join('')||'<div class="t">해당 닉네임의 사용자가 없어요</div>';},250);}
-function friendModal(){modal('친구 추가','<input class="in" placeholder="닉네임을 입력하세요" oninput="fsearch(this.value)"><div id="res" style="display:flex;flex-direction:column;gap:6px"><div class="t">닉네임 일부를 입력하면 찾아드려요</div></div>');}
-async function addFr(id){const {error}=await sb.from('friends').insert({user_id:S.me.id,friend_id:id});if(error)return ts('추가하지 못했어요');
- const u=S.found.find(x=>x.id===id);S.friends.push(u);ts(u.nickname+' 님을 친구로 추가했어요');fsearch($('.sh input').value);}
+ r.innerHTML=S.found.map(u=>{const inc=S.rin.find(x=>x.from_user===u.id),st=S.friends.some(f=>f.id===u.id)?'<span class="t">친구</span>':S.rout.some(x=>x.to_user===u.id)?'<span class="t">요청함</span>':inc?`<button class="b p" onclick="frRes('${inc.id}',1)">수락</button>`:`<button class="b p" onclick="sendReq('${u.id}')">+ 친구 요청</button>`;
+  return `<div class="c row"><span style="display:flex;align-items:center;gap:10px">${fav(u,36)}<b>${esc(u.nickname)}</b></span>${st}</div>`;}).join('')||'<div class="t">해당 닉네임의 사용자가 없어요</div>';},250);}
+async function friendModal(){await loadReq();modal('친구 찾기','<input class="in" placeholder="닉네임을 입력하세요" oninput="fsearch(this.value)"><div id="res" style="display:flex;flex-direction:column;gap:6px"><div class="t">닉네임 일부를 입력하면 찾아드려요</div></div><div class="t">요청을 보내고 상대가 수락하면 친구가 돼요.</div>');}
+async function sendReq(id){const {error}=await sb.from('friend_requests').insert({from_user:S.me.id,to_user:id});
+ if(error)return ts(/duplicate|unique/i.test(error.message)?'이미 요청했어요':'요청하지 못했어요');await loadReq();ts('친구 요청을 보냈어요');if($('#res'))fsearch($('.sh input').value);}
+async function frRes(id,ok){const {error}=ok?await sb.rpc('accept_friend',{rid:id}):await sb.from('friend_requests').delete().eq('id',id);
+ if(error)return ts('처리하지 못했어요');if(ok)await reloadFriends();await loadReq();if(S.view==='profile'||S.view==='home')render();if($('#res'))fsearch($('.sh input').value);ts(ok?'친구가 됐어요':'거절했어요');}
 async function openFriend(id){const f=S.friends.find(x=>x.id===id);S.fitems=(await sb.from('items').select('*').eq('owner',id).eq('is_public',true).order('created_at',{ascending:false})).data||[];go('friend',{fr:f});}
 function fbModal(){modal('건의하기','<textarea id="fb" class="in" style="min-height:120px;background:var(--card);padding:10px 14px" placeholder="불편한 점이나 바라는 기능을 적어 주세요"></textarea><button class="b p" onclick="sendFb()">보내기</button>');}
 async function sendFb(){const v=$('#fb').value.trim();if(!v)return ts('내용을 적어 주세요');const {error}=await sb.from('feedback').insert({user_id:S.me.id,body:v});
@@ -426,7 +486,7 @@ function V(){const v=S.view;const x=V2(v);if(x!==undefined)return x;const y=V3(v
  if(v==='login'){const up=S.mode==='up';return `<div style="padding-top:30px;display:flex;flex-direction:column;gap:12px"><h1 style="font-size:26px">${up?'회원가입':'로그인'}</h1>
  <div class="r"><button class="b ${up?'':'p'}" onclick="S.mode='in';render()">로그인</button><button class="b ${up?'p':''}" onclick="S.mode='up';render()">회원가입</button></div>
  <input id="em" class="in" type="email" placeholder="이메일" autocomplete="email"><input id="pw" class="in" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="${up?'new-password':'current-password'}">
- ${up?'<input id="nk" class="in" placeholder="닉네임 (친구가 이 이름으로 찾아요)">':''}<button class="b p" onclick="doAuth()">${up?'회원가입':'로그인'}</button></div>`;}
+ ${up?'<input id="nk" class="in" placeholder="닉네임 (친구가 이 이름으로 찾아요)">':''}<button class="b p" onclick="doAuth()">${up?'회원가입':'로그인'}</button>${up?'':'<button class="b s" onclick="resetPw()">비밀번호를 잊으셨나요?</button>'}</div>`;}
  if(v==='home')return `<button class="b p" style="height:120px;text-align:left;font-size:22px;padding:18px" onclick="lst('dream')">드림 · 페어<div style="font-size:13px;font-weight:400;margin-top:6px">드림주 x 드림캐 / 커미션 백업</div></button>
  <button class="b" style="height:120px;text-align:left;font-size:22px;padding:18px;background:var(--card);font-weight:700" onclick="lst('char')">자캐<div style="font-size:13px;font-weight:400;margin-top:6px;color:var(--mute)">기본 정보 · 설정 · AU · 커미션</div></button>${homeExtra()}`;
  if(v==='dreams'||v==='chars')return `<h1>${S.kind==='dream'?'드림':'자캐'}</h1><input class="in" placeholder="${S.kind==='dream'?'해시태그 또는 페어명으로 검색':'해시태그로 검색'}" oninput="search(this.value)"><div id="flt" style="display:flex;flex-direction:column;gap:8px">${fltHtml()}</div><div class="g2" id="grid">${grid()}</div>`;
@@ -436,13 +496,13 @@ function V(){const v=S.view;const x=V2(v);if(x!==undefined)return x;const y=V3(v
  <div class="r"><button class="b" onclick="lst('${S.kind}')">취소</button><button class="b p" onclick="create()">만들기</button></div>`;
  if(v==='detail'){const it=S.cur,T=SEC[it.kind],tb=T[S.tab],d=it.data||{};let body;
   if(tb[0]==='AU')body=`<div id="aul" style="display:flex;flex-direction:column;gap:10px">${(d.au&&d.au.length?d.au:[{t:'',b:''}]).map(auRow).join('')}</div><button class="b" onclick="addAu()">+ AU 추가</button>`;
-  else if(tb[0]==='커미션')body=commView();else if(tb[0]==='타임라인')body=tlView(d);else if(tb[0]==='댓글')body=cmView();
+  else if(tb[0]==='커미션')body=commView();else if(tb[0]==='타임라인')body=tlView(d);else if(tb[0]==='관계도')body=itemRel(it);else if(tb[0]==='댓글')body=cmView();
   else body=tb[1].map(x=>`<div class="c"><div class="t">${x}</div><textarea class="in" data-k="${esc(tb[0]+'|'+x)}">${esc((d.sec||{})[tb[0]+'|'+x]||'')}</textarea></div>`).join('');
   return `<div class="r"><button class="b" onclick="saveData(true);lst('${it.kind}')">← 목록</button><button class="b" onclick="togglePub()">${it.is_public?'공개 중':'비공개 중'}</button><button class="b" onclick="editModal()">수정</button><button class="b" onclick="delItem()">삭제</button></div>
   <div class="cv im" style="background:${cg(it)}">${im(it)}<button aria-label="고정" class="b" style="position:absolute;top:10px;right:10px;z-index:2;min-height:36px;width:36px;padding:0;border-radius:50%;font-size:18px" onclick="togglePin()">${isPin(it)?'★':'☆'}</button><div style="position:absolute;inset:0;background:linear-gradient(transparent 40%,rgba(0,0,0,.45))"></div><div style="position:relative;display:flex;flex-direction:column"><b style="font-size:22px">${esc(it.name)}</b><span>${dday(it.started_on)} ${it.kind==='dream'&&it.pair_name?'· '+esc(it.pair_name):''}</span><span style="font-size:12px">${esc(it.hashtags)}</span></div></div>
-  <div class="tabs">${T.map((x,i)=>`<button class="b ${i===S.tab?'p':''}" onclick="tab(${i})">${x[0]}</button>`).join('')}</div>${body}${tb[0]==='커미션'||tb[0]==='댓글'?'':'<button class="b p" onclick="saveData()">저장</button>'}`;}
+  <div class="tabs">${T.map((x,i)=>`<button class="b ${i===S.tab?'p':''}" onclick="tab(${i})">${x[0]}</button>`).join('')}</div>${body}${['커미션','댓글','관계도'].includes(tb[0])?'':'<button class="b p" onclick="saveData()">저장</button>'}`;}
  if(v==='profile')return `<div class="row"><h1>프로필</h1><button class="b p" onclick="profModal()">프로필 꾸미기</button></div><div class="c" style="padding:0;overflow:hidden"><div class="im" style="height:110px;background:${grad('#D9C7F5')}">${S.banner?`<img src="${esc(pub(S.banner))}" alt="" onerror="this.remove()">`:''}</div><div style="padding:0 14px;margin-top:-30px;position:relative"><div class="av" style="background:${grad('#B8A6E8')}">${S.avatar?`<img src="${esc(pub(S.avatar))}" alt="" onerror="this.remove()">`:''}</div><div><b>${esc(S.nick)}</b><div class="t">드림 ${S.items.filter(i=>i.kind==='dream').length}개 · 자캐 ${S.items.filter(i=>i.kind==='char').length}개 · 친구 ${S.friends.length}명</div></div></div>
- <div style="padding:6px 14px 14px"><div style="white-space:pre-wrap;font-size:14px">${esc(S.bio)||'<span class="t">한 줄 소개를 적어 보세요</span>'}</div></div></div><div class="row"><b>친구</b><button class="b" onclick="friendModal()">+ 친구 추가</button></div>
+ <div style="padding:6px 14px 14px"><div style="white-space:pre-wrap;font-size:14px">${esc(S.bio)||'<span class="t">한 줄 소개를 적어 보세요</span>'}</div></div></div>${S.rin.length?`<div class="c"><b>받은 친구 요청</b>${S.rin.map(x=>{const u=S.rnick[x.from_user]||{nickname:'?'};return `<div class="row" style="margin-top:8px"><span style="display:flex;align-items:center;gap:8px">${fav(u,36)}<b>${esc(u.nickname)}</b></span><div style="display:flex;gap:6px"><button class="b s p" onclick="frRes('${x.id}',1)">수락</button><button class="b s" onclick="frRes('${x.id}',0)">거절</button></div></div>`;}).join('')}</div>`:''}${S.rout.length?`<div class="t">보낸 요청 ${S.rout.length}건 · 상대가 수락하면 친구가 돼요</div>`:''}<div class="row"><b>친구</b><button class="b" onclick="friendModal()">+ 친구 요청</button></div>
  ${S.friends.map(f=>`<button class="c cd" style="padding:12px 14px;display:flex;align-items:center;gap:10px" onclick="openFriend('${f.id}')">${fav(f,40)}<span>${esc(f.nickname)} <span class="t">공개 드림 보기</span></span></button>`).join('')||'<div class="t">아직 친구가 없어요</div>'}
  <div class="t">테마 · 폰트 · 다크모드 · 잠금 · 백업은 오른쪽 위 설정 버튼에 있어요.</div>`;
  if(v==='friend')return `<div class="r"><button class="b" style="flex:0 0 auto" onclick="go('profile')">뒤로</button></div><div class="c" style="padding:0;overflow:hidden"><div class="im" style="height:110px;background:${grad('#D9C7F5')}">${S.fr.banner_path?`<img src="${esc(pub(S.fr.banner_path))}" alt="" onerror="this.remove()">`:''}</div><div style="padding:0 14px 14px;margin-top:-30px;position:relative"><div class="av" style="background:${grad('#B8A6E8')}">${S.fr.avatar_path?`<img src="${esc(pub(S.fr.avatar_path))}" alt="" onerror="this.remove()">`:''}</div><b>${esc(S.fr.nickname)}</b><div style="font-size:13px;white-space:pre-wrap">${esc(S.fr.bio||'')}</div><div class="t" style="margin-top:4px">공개한 드림 · 자캐만 보여요</div></div></div>
@@ -452,7 +512,7 @@ function render(){const p=P(),f=FO[S.font],fr=$('#frame'),a=$('#app');
  fr.style.cssText=`--acc:${p.a};--soft:${p.s};--card:${p.card};--ink:${p.ink};--mute:${p.mute};--oa:${p.oa};--bg2:${(TH[S.theme].d||S.dark)?p.card:'#FBF8FF'};font-family:'${f[1]}',sans-serif;color:${p.ink}`;
  a.style.background=p.bg;if(p.sz)a.style.backgroundSize=p.sz;
  const main=['home','dreams','chars','profile'].includes(S.view);
- a.innerHTML=`<div class="hd"><b style="font-size:18px">Dream Archive</b>${S.me?'<div style="display:flex;gap:6px"><button class="b s" onclick="settingsModal()">설정</button><button class="b s" onclick="fbModal()">건의하기</button></div>':''}</div><div class="mn fi">${V()}</div>${main?`<button aria-label="펫" class="b p" style="position:absolute;right:16px;bottom:88px;width:52px;height:52px;padding:0;font-size:24px;border-radius:50%;z-index:10" onclick="petModal()">🐾</button><div class="nav">${[['홈','home'],['드림','dreams'],['자캐','chars'],['프로필','profile']].map(n=>`<button class="b ${S.view===n[1]?'p':''}" onclick="${n[1]==='dreams'?"lst('dream')":n[1]==='chars'?"lst('char')":`go('${n[1]}')`}">${n[0]}${n[1]==='home'?`<i class="dot ${ntTotal()?'on':''}" id="dot"></i>`:''}</button>`).join('')}</div>`:''}`;}
-sb.auth.onAuthStateChange(e=>{if(e==='SIGNED_OUT'&&S.me){S.me=null;go('login');}});
+ a.innerHTML=`<div class="hd"><b style="font-size:18px">Dream Archive</b>${S.me?'<div style="display:flex;gap:6px"><button class="b s" onclick="settingsModal()">설정</button><button class="b s" onclick="fbModal()">건의하기</button></div>':''}</div><div class="mn fi">${V()}</div>${main?`<button aria-label="펫" class="b p" style="position:absolute;right:16px;bottom:88px;width:52px;height:52px;padding:0;font-size:24px;border-radius:50%;z-index:10" onclick="petModal()">🐾</button><div class="nav">${[['홈','home'],['드림','dreams'],['자캐','chars'],['프로필','profile']].map(n=>`<button class="b ${S.view===n[1]?'p':''}" onclick="${n[1]==='dreams'?"lst('dream')":n[1]==='chars'?"lst('char')":n[1]==='profile'?"toProfile()":`go('${n[1]}')`}">${n[0]}${n[1]==='home'?`<i class="dot ${ntTotal()?'on':''}" id="dot"></i>`:''}</button>`).join('')}</div>`:''}`;}
+sb.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){S.rec=true;go('recover');}if(e==='SIGNED_OUT'&&S.me){S.me=null;go('login');}});
 render();boot();
 </script></body></html>
