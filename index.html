@@ -26,6 +26,8 @@ textarea.in{padding:10px 14px;min-height:70px;resize:none;background:transparent
 .cb{padding:8px 10px}
 .add{border:2px dashed var(--acc);min-height:170px;color:var(--ink);font-family:inherit;cursor:pointer;font-size:15px}
 .cv{height:170px;border-radius:20px;padding:14px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-end;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6);flex:none}
+.im{position:relative;overflow:hidden}
+.im img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .pk{display:block;text-align:center;padding:30px 14px;cursor:pointer}
 .nav{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;background:var(--card);padding:8px 12px calc(14px + env(safe-area-inset-bottom,0px))}
 .nav .b{flex:1}
@@ -44,6 +46,8 @@ const PAL=['#F2A3B8','#9CCBEA','#9AD9C6','#F7D08A','#B8A6E8','#F5B7A5'];
 const grad=c=>`linear-gradient(135deg,${c},#FFF4E6)`;
 const pub=p=>sb.storage.from('images').getPublicUrl(p).data.publicUrl;
 const cov=i=>i.cover_path?`url('${pub(i.cover_path)}') center/cover`:grad(PAL[[...i.name].reduce((a,c)=>a+c.charCodeAt(0),0)%PAL.length]);
+const cg=i=>grad(PAL[[...i.name].reduce((a,c)=>a+c.charCodeAt(0),0)%PAL.length]);
+const im=i=>i.cover_path?`<img src="${esc(pub(i.cover_path))}" alt="" loading="lazy" onerror="this.remove()">`:'';
 const dday=d=>{if(!d)return '';const n=Math.floor((Date.now()-new Date(d))/864e5);return n>=0?'D+'+(n+1):'D'+n;};
 const sg=(b,l)=>`radial-gradient(circle at 100% 150%,${b} 24%,${l} 24%,${l} 28%,${b} 28%,${b} 36%,${l} 36%,${l} 40%,transparent 40%),radial-gradient(circle at 0 150%,${b} 24%,${l} 24%,${l} 28%,${b} 28%,${b} 36%,${l} 36%,${l} 40%,transparent 40%),radial-gradient(circle at 50% 100%,${b} 10%,${l} 10%,${l} 23%,${b} 23%,${b} 30%,${l} 30%,${l} 43%,${b} 43%,${b} 50%,${l} 50%,${l} 63%,${b} 63%,${b} 71%,transparent 71%),${b}`;
 const TH=[
@@ -66,8 +70,11 @@ function go(v,o){Object.assign(S,{view:v,q:''},o||{});render();}
 function lst(k){go(k==='dream'?'dreams':'chars',{kind:k});}
 function modal(t,h){$('#modal').innerHTML=`<div class="ov"><div class="sh"><div class="row"><b>${t}</b><button class="b" onclick="closeModal()">닫기</button></div>${h}</div></div>`;}
 function closeModal(){$('#modal').innerHTML='';}
-async function up(f){const ext=((f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,''))||'jpg';
- const path=`${S.me.id}/${crypto.randomUUID()}.${ext}`;const {error}=await sb.storage.from('images').upload(path,f,{contentType:f.type});if(error)throw error;return path;}
+async function shrink(f){try{const b=await createImageBitmap(f),k=Math.min(1,1600/Math.max(b.width,b.height)),c=document.createElement('canvas');
+ c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);
+ return await new Promise((ok,no)=>c.toBlob(x=>x?ok(x):no(),'image/jpeg',.85));}catch(e){return null;}}
+async function up(f){const small=await shrink(f),blob=small||f,ext=small?'jpg':(((f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,''))||'jpg');
+ const path=`${S.me.id}/${crypto.randomUUID()}.${ext}`;const {error}=await sb.storage.from('images').upload(path,blob,{contentType:small?'image/jpeg':f.type});if(error)throw error;return path;}
 
 /* ---------- 로그인 / 불러오기 ---------- */
 async function doAuth(){const em=$('#em').value.trim(),pw=$('#pw').value,nk=$('#nk')?$('#nk').value.trim():'';
@@ -90,7 +97,7 @@ async function logout(){await sb.auth.signOut();S.me=null;go('login');}
 
 /* ---------- 목록 / 검색 (입력칸은 다시 그리지 않아서 한글이 끊기지 않아요) ---------- */
 const hit=(it,q)=>{q=q.trim().toLowerCase().replace(/^#/,'');return !q||[it.name,it.pair_name,it.hashtags].some(x=>(x||'').toLowerCase().includes(q));};
-const card=(it,fn)=>`<button class="c cd" onclick="${fn}('${it.id}')"><div style="height:110px;background:${cov(it)}"></div><div class="cb"><b>${esc(it.name)}</b> <span class="t">${dday(it.started_on)}</span><div class="t">${it.pair_name?'페어 '+esc(it.pair_name)+' · ':''}${esc(it.hashtags)}</div></div></button>`;
+const card=(it,fn)=>`<button class="c cd" onclick="${fn}('${it.id}')"><div class="im" style="height:110px;background:${cg(it)}">${im(it)}</div><div class="cb"><b>${esc(it.name)}</b> <span class="t">${dday(it.started_on)}</span><div class="t">${it.pair_name?'페어 '+esc(it.pair_name)+' · ':''}${esc(it.hashtags)}</div></div></button>`;
 function grid(){const k=S.kind,L=S.items.filter(i=>i.kind===k&&hit(i,S.q));
  return `<button class="c add" onclick="go('add')"><div style="font-size:30px">+</div>${k==='dream'?'드림':'자캐'} 추가</button>`+L.map(i=>card(i,'openItem')).join('')+(!L.length&&S.q?'<div class="t">검색 결과가 없어요</div>':'');}
 function search(v){S.q=v;$('#grid').innerHTML=grid();}
@@ -163,7 +170,7 @@ function V(){const v=S.view;
   else if(tb[0]==='커미션')body=commView();
   else body=tb[1].map(x=>`<div class="c"><div class="t">${x}</div><textarea class="in" data-k="${esc(tb[0]+'|'+x)}">${esc((d.sec||{})[tb[0]+'|'+x]||'')}</textarea></div>`).join('');
   return `<div class="r"><button class="b" onclick="saveData(true);lst('${it.kind}')">← 목록</button><button class="b" onclick="togglePub()">${it.is_public?'공개 중':'비공개 중'}</button><button class="b" onclick="delItem()">삭제</button></div>
-  <div class="cv" style="background:linear-gradient(transparent 40%,rgba(0,0,0,.45)),${cov(it)}"><b style="font-size:22px">${esc(it.name)}</b><span>${dday(it.started_on)} ${it.pair_name?'· '+esc(it.pair_name):''}</span><span style="font-size:12px">${esc(it.hashtags)}</span></div>
+  <div class="cv im" style="background:${cg(it)}">${im(it)}<div style="position:absolute;inset:0;background:linear-gradient(transparent 40%,rgba(0,0,0,.45))"></div><div style="position:relative;display:flex;flex-direction:column"><b style="font-size:22px">${esc(it.name)}</b><span>${dday(it.started_on)} ${it.pair_name?'· '+esc(it.pair_name):''}</span><span style="font-size:12px">${esc(it.hashtags)}</span></div></div>
   <div class="tabs">${T.map((x,i)=>`<button class="b ${i===S.tab?'p':''}" onclick="tab(${i})">${x[0]}</button>`).join('')}</div>${body}${tb[0]==='커미션'?'':'<button class="b p" onclick="saveData()">저장</button>'}`;}
  if(v==='profile')return `<h1>프로필</h1><div class="c row" style="justify-content:flex-start;gap:12px"><span style="width:56px;height:56px;border-radius:50%;background:var(--acc)"></span><div><b>${esc(S.nick)}</b><div class="t">드림 ${S.items.filter(i=>i.kind==='dream').length}개 · 자캐 ${S.items.filter(i=>i.kind==='char').length}개 · 친구 ${S.friends.length}명</div></div></div>
  <div class="row"><b>친구</b><button class="b" onclick="friendModal()">+ 친구 추가</button></div>
@@ -172,7 +179,7 @@ function V(){const v=S.view;
  <div class="c"><b>폰트</b><div class="r" style="margin-top:8px;flex-wrap:wrap">${FO.map((f,i)=>`<button class="b ${S.font===i?'p':''}" style="font-family:'${f[1]}'" onclick="S.font=${i};localStorage.setItem('fo',${i});render()">${f[0]}</button>`).join('')}</div></div>
  <button class="b" onclick="logout()">로그아웃</button>`;
  if(v==='friend')return `<div class="r"><button class="b" style="flex:0 0 auto" onclick="go('profile')">뒤로</button><div class="c"><b>${esc(S.fr.nickname)}</b><div class="t">공개한 드림 · 자캐만 보여요</div></div></div>
- <div class="g2">${(S.fitems||[]).map(i=>`<div class="c cd"><div style="height:110px;background:${cov(i)}"></div><div class="cb"><b>${esc(i.name)}</b> <span class="t">${dday(i.started_on)}</span><div class="t">${esc(i.hashtags)}</div></div></div>`).join('')||'<div class="t">공개된 항목이 없어요</div>'}</div>`;
+ <div class="g2">${(S.fitems||[]).map(i=>`<div class="c cd"><div class="im" style="height:110px;background:${cg(i)}">${im(i)}</div><div class="cb"><b>${esc(i.name)}</b> <span class="t">${dday(i.started_on)}</span><div class="t">${esc(i.hashtags)}</div></div></div>`).join('')||'<div class="t">공개된 항목이 없어요</div>'}</div>`;
  return '';}
 function render(){const p=P(),f=FO[S.font],fr=$('#frame'),a=$('#app');
  fr.style.cssText=`--acc:${p.a};--soft:${p.s};--card:${p.card};--ink:${p.ink};--mute:${p.mute};--oa:${p.oa};--bg2:${TH[S.theme].d?p.card:'#FBF8FF'};font-family:'${f[1]}',sans-serif;color:${p.ink}`;
