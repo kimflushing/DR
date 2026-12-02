@@ -9,8 +9,9 @@ body{display:flex;justify-content:center}
 #frame{position:relative;width:100%;max-width:430px;height:100dvh;overflow:hidden}
 #app{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden}
 h1{margin:0;font-size:22px}
-.hd{display:flex;justify-content:space-between;align-items:center;padding:calc(14px + env(safe-area-inset-top,0px)) 22px 8px}
-.mn{flex:1;overflow:auto;padding:16px 22px 120px;display:flex;flex-direction:column;gap:18px}
+.hd{display:flex;justify-content:space-between;align-items:center;padding:calc(12px + env(safe-area-inset-top,0px)) 18px 6px}
+.mn{flex:1;overflow:auto;padding:8px 18px 120px;display:flex;flex-direction:column;gap:16px}
+.mn>*{flex-shrink:0}
 .c{background:var(--card);border-radius:16px;padding:12px 14px}
 .b{border:0;border-radius:14px;font-family:inherit;cursor:pointer;min-height:44px;padding:0 12px;background:var(--soft);color:var(--ink);font-size:14px}
 .b:active{transform:scale(.96)}.b.s{min-height:30px;font-size:12px}
@@ -34,7 +35,8 @@ textarea.in{padding:10px 14px;min-height:70px;resize:none;background:transparent
 .av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .pk{display:block;text-align:center;padding:30px 14px;cursor:pointer}
 .nav{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;background:var(--card);padding:8px 12px calc(14px + env(safe-area-inset-bottom,0px))}
-.nav .b{flex:1}
+.nav .b{flex:1;position:relative}
+.dot{position:absolute;top:8px;right:14px;width:9px;height:9px;border-radius:50%;background:#E5484D;display:none}.dot.on{display:block}
 .ov{position:absolute;inset:0;background:rgba(40,30,60,.4);display:flex;flex-direction:column;justify-content:flex-end;z-index:20}
 .sh{background:var(--bg2);border-radius:24px 24px 0 0;padding:18px;display:flex;flex-direction:column;gap:10px;max-height:85%;overflow:auto;color:var(--ink)}
 #toast{position:absolute;left:50%;bottom:130px;transform:translateX(-50%);background:#2A2438;color:#fff;padding:10px 16px;border-radius:20px;font-size:13px;display:none;z-index:50;max-width:80%}
@@ -84,8 +86,8 @@ const S={view:'login',mode:'in',kind:'dream',items:[],friends:[],cur:null,tab:0,
 theme:+localStorage.getItem('th')||0,font:+localStorage.getItem('fo')||0};
 
 function ts(m){const e=$('#toast');e.textContent=m;e.style.display='block';clearTimeout(ts.h);ts.h=setTimeout(()=>e.style.display='none',2200);}
-function go(v,o){Object.assign(S,{view:v,q:''},o||{});render();}
-function lst(k){go(k==='dream'?'dreams':'chars',{kind:k});}
+function go(v,o){clearInterval(S.mp);Object.assign(S,{view:v,q:''},o||{});render();}
+function lst(k){go(k==='dream'?'dreams':'chars',{kind:k,tag:'',sort:'new'});}
 function modal(t,h){$('#modal').innerHTML=`<div class="ov"><div class="sh"><div class="row"><b>${t}</b><button class="b" onclick="closeModal()">닫기</button></div>${h}</div></div>`;}
 function closeModal(){$('#modal').innerHTML='';}
 function prev(el){const f=el.files[0],l=el.parentNode;if(!f)return;l.firstChild.textContent='사진 바꾸기';
@@ -113,14 +115,22 @@ async function boot(){const {data:{session}}=await sb.auth.getSession();if(!sess
  const ids=(fr.data||[]).map(x=>x.friend_id);
  S.friends=ids.length?((await sb.from('profiles').select('*').in('id',ids)).data||[]):[];
  S.pets={};((await sb.from('pets').select('*').eq('user_id',id)).data||[]).forEach(p=>S.pets[p.kind]=p);
- await loadPots();go(S.locked?'lock':'home');if(!S.locked)annivAlert();}
-async function logout(){await sb.auth.signOut();S.me=null;go('login');}
+ await loadPots();await loadNotif();if(!S.iv)S.iv=setInterval(loadNotif,30000);go(S.locked?'lock':'home');if(!S.locked)annivAlert();}
+async function logout(){clearInterval(S.iv);S.iv=0;await sb.auth.signOut();S.me=null;go('login');}
 
 /* ---------- 목록 / 검색 (입력칸은 다시 그리지 않아서 한글이 끊기지 않아요) ---------- */
 const hit=(it,q)=>{q=q.trim().toLowerCase().replace(/^#/,'');return !q||[it.name,it.pair_name,it.hashtags].some(x=>(x||'').toLowerCase().includes(q));};
-const card=(it,fn)=>`<button class="c cd" onclick="${fn}('${it.id}')"><div class="im" style="height:110px;background:${cg(it)}">${im(it)}</div><div class="cb"><b>${esc(it.name)}</b> <span class="t">${dday(it.started_on)}</span><div class="t">${it.kind==='dream'&&it.pair_name?'페어 '+esc(it.pair_name)+' · ':''}${esc(it.hashtags)}</div></div></button>`;
-function grid(){const k=S.kind,L=S.items.filter(i=>i.kind===k&&hit(i,S.q));
- return `<button class="c add" onclick="go('add')"><div style="font-size:30px">+</div>${k==='dream'?'드림':'자캐'} 추가</button>`+L.map(i=>card(i,'openItem')).join('')+(!L.length&&S.q?'<div class="t">검색 결과가 없어요</div>':'');}
+const card=(it,fn)=>`<button class="c cd" onclick="${fn}('${it.id}')"><div class="im" style="height:110px;background:${cg(it)}">${im(it)}</div><div class="cb"><b>${isPin(it)?'★ ':''}${esc(it.name)}</b> <span class="t">${dday(it.started_on)}</span><div class="t">${it.kind==='dream'&&it.pair_name?'페어 '+esc(it.pair_name)+' · ':''}${esc(it.hashtags)}</div></div></button>`;
+const tagsOf=i=>(i.hashtags||'').split(/\s+/).filter(t=>t.startsWith('#')&&t.length>1);
+const isPin=i=>!!(i.data&&i.data.pin);
+function grid(){const k=S.kind;let L=S.items.filter(i=>i.kind===k&&hit(i,S.q)&&(!S.tag||tagsOf(i).includes(S.tag)));const so=S.sort;
+ L.sort((a,b)=>(isPin(b)-isPin(a))||(so==='name'?a.name.localeCompare(b.name,'ko'):so==='day'?(a.started_on||'9999').localeCompare(b.started_on||'9999'):0));
+ return `<button class="c add" onclick="go('add')"><div style="font-size:30px">+</div>${k==='dream'?'드림':'자캐'} 추가</button>`+L.map(i=>card(i,'openItem')).join('')+(!L.length&&(S.q||S.tag)?'<div class="t">결과가 없어요</div>':'');}
+function fltHtml(){const T=[...new Set(S.items.filter(i=>i.kind===S.kind).flatMap(tagsOf))];
+ return `<div class="tabs">${[['new','최근순'],['name','이름순'],['day','시작일순']].map(x=>`<button class="b s ${S.sort===x[0]?'p':''}" onclick="setSort('${x[0]}')">${x[1]}</button>`).join('')}</div>${T.length?`<div class="tabs">${T.map(t=>`<button class="b s ${S.tag===t?'p':''}" data-t="${esc(t)}" onclick="setTag(this.dataset.t)">${esc(t)}</button>`).join('')}</div>`:''}`;}
+function refl(){$('#flt').innerHTML=fltHtml();$('#grid').innerHTML=grid();}
+function setTag(t){S.tag=S.tag===t?'':t;refl();}
+function setSort(x){S.sort=x;refl();}
 function search(v){S.q=v;$('#grid').innerHTML=grid();}
 function openItem(id){S.cur=S.items.find(i=>i.id===id);S.tab=0;go('detail');}
 
@@ -169,7 +179,7 @@ async function saveComm(){try{const c=S.cm,paths=[...c.image_paths];for(const f 
 async function delComm(){await sb.from('commissions').delete().eq('id',S.cm.id);await loadComm();closeModal();render();ts('삭제했어요');}
 
 /* ---------- 설정값 ---------- */
-S.dark=+localStorage.getItem('dk')||0;S.pin=localStorage.getItem('pin')||'';S.locked=!!S.pin;S.pots=[];S.pm=[];S.gal=[];
+S.dark=+localStorage.getItem('dk')||0;S.pin=localStorage.getItem('pin')||'';S.locked=!!S.pin;S.pots=[];S.pm=[];S.gal=[];S.nt={inv:0,msg:{},cm:[]};S.msgs=[];S.rs={};S.sort='new';S.tag='';S.room='';
 
 /* ---------- 타임라인 ---------- */
 function tlRow(r){return `<div class="c tl"><input type="date" class="in" style="background:transparent;padding:0;min-height:34px" value="${esc(r.d||'')}"><input class="in tt" style="background:transparent;padding:0;font-weight:700" placeholder="사건 제목" value="${esc(r.t||'')}"><textarea class="in" placeholder="내용">${esc(r.b||'')}</textarea></div>`;}
@@ -226,11 +236,11 @@ async function restore(el){const f=el.files[0];if(!f||!confirm('백업 파일의
 
 /* ---------- 홈 ---------- */
 function homeExtra(){const invN=(S.pm||[]).filter(m=>m.user_id===S.me.id&&m.status==='invited').length,now=Date.now(),L=S.items.filter(i=>i.started_on).map(i=>{const n=Math.floor((now-new Date(i.started_on))/864e5)+1,m=Math.ceil(n/100)*100;return{i,m,left:m-n,n};}).filter(x=>x.n>=1).sort((a,b)=>a.left-b.left).slice(0,2);
- const rec=S.items.slice(0,3);
- return `<button class="b p" style="height:64px;font-size:18px" onclick="openPots()">팟 만들기 · 초대${invN?' ('+invN+'건 도착)':''}</button>
- <div class="r" style="gap:10px"><button class="b s" style="min-height:36px" onclick="openGal()">갤러리</button><button class="b s" style="min-height:36px" onclick="go('anniv')">기념일</button></div>
- <div class="c" style="padding:10px 14px"><b style="font-size:13px">다가오는 기념일</b>${L.map(x=>`<div class="row t" style="margin-top:4px"><span>${esc(x.i.name)} ${x.m}일</span><span>${x.left?'D-'+x.left:'오늘!'}</span></div>`).join('')||'<div class="t" style="margin-top:4px">디데이를 넣으면 100일 단위 기념일을 알려 줘요</div>'}</div>
- <div class="c" style="padding:12px 14px"><b>최근 추가</b>${rec.map(i=>`<div class="row" style="margin-top:8px"><span>${esc(i.name)}</span><span class="t">${i.kind==='dream'?'드림':'자캐'}</span></div>`).join('')||'<div class="t" style="margin-top:4px">아직 아무것도 없어요</div>'}</div>`;}
+ const rec=S.items.slice(0,2),pins=S.items.filter(isPin).slice(0,4),nt=S.nt,msgN=Object.values(nt.msg).reduce((a,b)=>a+b,0),
+ news=invN||msgN||nt.cm.length?`<div class="c" style="padding:10px 14px;font-size:13px"><b>새 소식</b><div class="tabs" style="margin-top:6px">${invN?`<button class="b s" onclick="openPots()">팟 초대 ${invN}건</button>`:''}${msgN?`<button class="b s" onclick="openPots()">팟 새 메시지 ${msgN}개</button>`:''}${nt.cm.length?`<button class="b s" onclick="cmNewModal()">새 댓글 ${nt.cm.length}개</button>`:''}</div></div>`:'',
+ pinC=pins.length?`<div class="c" style="padding:10px 14px;font-size:13px"><b>고정한 항목</b><div class="tabs" style="margin-top:6px">${pins.map(i=>`<button class="b s" onclick="openItem('${i.id}')">★ ${esc(i.name)}</button>`).join('')}</div></div>`:'';
+ return `${news}${pinC}<button class="b p" style="height:52px;font-size:16px" onclick="openPots()">팟 만들기 · 초대${invN?' ('+invN+'건 도착)':''}</button><div class="r"><button class="b" style="min-height:38px;font-size:13px" onclick="openGal()">갤러리</button><button class="b" style="min-height:38px;font-size:13px" onclick="go('anniv')">기념일</button></div><div class="c" style="padding:10px 14px;font-size:13px"><b>다가오는 기념일</b>${L.map(x=>`<div class="row" style="margin-top:4px"><span>${esc(x.i.name)} ${x.m}일</span><span class="t">${x.left?'D-'+x.left:'오늘!'}</span></div>`).join('')||'<div class="t" style="margin-top:4px">디데이를 넣으면 100일 단위 기념일을 알려 줘요</div>'}</div>
+ <div class="c" style="padding:10px 14px;font-size:13px"><b>최근 추가</b>${rec.map(i=>`<div class="row" style="margin-top:4px"><span>${esc(i.name)}</span><span class="t">${i.kind==='dream'?'드림':'자캐'}</span></div>`).join('')||'<div class="t" style="margin-top:4px">아직 아무것도 없어요</div>'}</div>`;}
 
 /* ---------- 프로필 꾸미기 ---------- */
 const bgOf=p=>p?`background:url('${esc(pub(p))}') center/cover;color:#fff;text-shadow:0 1px 4px #000`:'';
@@ -274,7 +284,7 @@ function roView(it,tb){const d=it.data||{},n=tb[0];
  const L=tb[1].filter(x=>(d.sec||{})[n+'|'+x]);return L.map(x=>`<div class="c"><div class="t">${x}</div><div style="white-space:pre-wrap;font-size:14px">${esc(d.sec[n+'|'+x])}</div></div>`).join('')||'<div class="t">아직 비어 있어요</div>';}
 
 /* ---------- 팟 (초대 · 다인 관계 · 세계관) ---------- */
-async function loadPots(){const [a,b]=await Promise.all([sb.from('pots').select('*').order('created_at',{ascending:false}),sb.from('pot_members').select('*').order('created_at')]);S.pots=a.data||[];S.pm=b.data||[];}
+async function loadPots(){const [a,b]=await Promise.all([sb.from('pots').select('*').order('created_at',{ascending:false}),sb.from('pot_members').select('*').order('created_at')]);S.pots=a.data||[];S.pm=b.data||[];S.nt.inv=S.pm.filter(m=>m.user_id===S.me.id&&m.status==='invited').length;}
 const potName=id=>(S.pots.find(p=>p.id===id)||{name:'팟'}).name;
 async function openPots(){await loadPots();go('pots');}
 function potNew(){modal('팟 만들기','<input id="potn" class="in" placeholder="팟 이름 (예: 학원 AU 다인관계)"><button class="b p" onclick="potCreate()">만들기</button>');}
@@ -303,7 +313,9 @@ async function potSaveDom(silent){const p=S.pot,d=structuredClone(p.data||{});
  else if(S.pt===3&&$('#exl'))d.extra=[...document.querySelectorAll('.ex')].map(e=>({t:e.querySelector('input').value,b:e.querySelector('textarea').value})).filter(x=>x.t||x.b);
  else return;
  const {error}=await sb.from('pots').update({data:d}).eq('id',p.id);if(error)return ts('저장하지 못했어요');p.data=d;if(!silent)ts('저장됐어요');}
-async function ptab(i){await potSaveDom(1);S.pt=i;render();}
+async function ptab(i){await potSaveDom(1);clearInterval(S.mp);S.pt=i;
+ if(i===4){const sn=JSON.parse(localStorage.getItem('seen_pot')||'{}');S.prevSeen=sn[S.pot.id]||(+localStorage.getItem('seen_t0')||0);S.rs={};await loadMsgs();markSeen();S.mp=setInterval(refreshMsgs,4000);}
+ render();if(i===4)msgBottom();}
 async function potPatch(x){const p=S.pot,d={...(p.data||{}),...x};const {error}=await sb.from('pots').update({data:d}).eq('id',p.id);if(error)return ts('저장하지 못했어요');p.data=d;render();}
 async function relAdd2(){const a=$('#ra').value,b=$('#rb').value,l=$('#rl2').value.trim();if(a===b)return ts('서로 다른 구성원을 골라 주세요');if(!l)return ts('관계를 적어 주세요');await potPatch({rel:[...((S.pot.data||{}).rel||[]),{a,b,l}]});}
 async function relDel2(i){const r=[...((S.pot.data||{}).rel||[])];r.splice(i,1);await potPatch({rel:r});}
@@ -316,7 +328,7 @@ function V3(v){
   return `<div class="row"><h1>팟</h1><button class="b" onclick="go('home')">← 홈</button></div>
   ${inv.length?`<div class="c"><b>초대가 도착했어요</b>${inv.map(m=>`<div class="row" style="margin-top:8px"><span>${esc(potName(m.pot_id))}<div class="t">${esc(m.item_name)} 초대</div></span><div style="display:flex;gap:6px"><button class="b s p" onclick="invRes('${m.id}',1)">수락</button><button class="b s" onclick="invRes('${m.id}',0)">거절</button></div></div>`).join('')}</div>`:''}
   <button class="c add" style="min-height:90px" onclick="potNew()">+ 팟 만들기</button>
-  ${mine.map(p=>`<button class="c cd" style="padding:12px 14px" onclick="openPot('${p.id}')"><b>${esc(p.name)}</b><div class="t">구성원 ${S.pm.filter(m=>m.pot_id===p.id&&m.status==='accepted').length}명 · ${p.owner===me?'내가 만든 팟':'참여 중'}</div></button>`).join('')}`;}
+  ${mine.map(p=>`<button class="c cd" style="padding:12px 14px" onclick="openPot('${p.id}')"><b>${esc(p.name)}</b><div class="t">구성원 ${S.pm.filter(m=>m.pot_id===p.id&&m.status==='accepted').length}명 · ${p.owner===me?'내가 만든 팟':'참여 중'}${S.nt.msg[p.id]?` · <b>새 메시지 ${S.nt.msg[p.id]}</b>`:''}</div></button>`).join('')}`;}
  if(v==='pot'){const p=S.pot,me=S.me.id,d=p.data||{},M=S.pm.filter(m=>m.pot_id===p.id),A=M.filter(m=>m.status==='accepted'),isO=p.owner===me;let body;
   if(S.pt===0)body=`<div class="g2"><button class="c add" onclick="potAddModal()"><div style="font-size:30px">+</div>구성원 초대</button>${M.map(m=>`<div class="c cd"><button class="cd" style="display:block;width:100%;background:none" onclick="openMember('${m.id}')"><div class="im" style="height:100px;background:${cg({name:m.item_name})}">${im(m)}</div><div class="cb"><b>${esc(m.item_name)}</b><div class="t">${m.item_kind==='dream'?'드림':'자캐'} · ${esc(m.owner_nick)}${m.status==='invited'?' · 초대 중':''}</div></div></button>${(isO||m.invited_by===me||m.user_id===me)?`<button class="b s" style="width:100%;border-radius:0" onclick="potRm('${m.id}')">빼기</button>`:''}</div>`).join('')}</div>`;
   else if(S.pt===1)body=`<div class="c"><div class="t">세계관</div><textarea id="pw2" class="in" style="min-height:220px" placeholder="이 팟의 세계관을 자유롭게 적어 주세요">${esc(d.world||'')}</textarea></div><button class="b p" onclick="potSaveDom()">저장</button>`;
@@ -325,10 +337,52 @@ function V3(v){
    body=`<svg viewBox="0 0 340 280" style="width:100%;background:var(--card);border-radius:16px">${R.map(r=>`<line x1="${pos[r.a].x}" y1="${pos[r.a].y}" x2="${pos[r.b].x}" y2="${pos[r.b].y}" stroke="var(--acc)" stroke-width="2"/><text x="${(pos[r.a].x+pos[r.b].x)/2}" y="${(pos[r.a].y+pos[r.b].y)/2-4}" font-size="11" text-anchor="middle" fill="var(--mute)">${esc(r.l)}</text>`).join('')}${A.map(m=>`<circle cx="${pos[m.id].x}" cy="${pos[m.id].y}" r="26" fill="var(--acc)"/><text x="${pos[m.id].x}" y="${pos[m.id].y+4}" font-size="11" font-weight="700" text-anchor="middle" fill="var(--oa)">${esc(m.item_name.slice(0,5))}</text>`).join('')}</svg>
    ${R.map(r=>`<div class="c row"><span>${esc(pos[r.a].n)} ↔ ${esc(pos[r.b].n)} · ${esc(r.l)}</span><button class="b s" onclick="relDel2(${r.i})">삭제</button></div>`).join('')}
    ${n>1?`<div class="c" style="display:flex;flex-direction:column;gap:8px"><select id="ra" class="in" style="background:var(--soft)">${A.map(m=>`<option value="${m.id}">${esc(m.item_name)}</option>`).join('')}</select><select id="rb" class="in" style="background:var(--soft)">${A.map(m=>`<option value="${m.id}">${esc(m.item_name)}</option>`).join('')}</select><input id="rl2" class="in" style="background:var(--soft)" placeholder="관계 (예: 연인, 라이벌, 친구)"><button class="b p" onclick="relAdd2()">+ 관계 추가</button></div>`:'<div class="t">참여를 수락한 구성원이 2명 이상이면 관계를 이을 수 있어요</div>'}`;}
-  else body=`<div id="exl" style="display:flex;flex-direction:column;gap:10px">${((d.extra&&d.extra.length)?d.extra:[{}]).map(exRow).join('')}</div><button class="b" onclick="$('#exl').insertAdjacentHTML('beforeend',exRow({}))">+ 칸 추가</button><button class="b p" onclick="potSaveDom()">저장</button><div class="t">제목과 내용을 모두 지우고 저장하면 그 칸이 삭제돼요.</div>`;
+  else if(S.pt===3)body=`<div id="exl" style="display:flex;flex-direction:column;gap:10px">${((d.extra&&d.extra.length)?d.extra:[{}]).map(exRow).join('')}</div><button class="b" onclick="$('#exl').insertAdjacentHTML('beforeend',exRow({}))">+ 칸 추가</button><button class="b p" onclick="potSaveDom()">저장</button><div class="t">제목과 내용을 모두 지우고 저장하면 그 칸이 삭제돼요.</div>`;
+  else body=msgrView(A);
   return `<div class="row"><button class="b" onclick="potBack()">← 팟</button><button class="b" onclick="${isO?'potDel()':'potLeave()'}">${isO?'팟 삭제':'나가기'}</button></div><div class="c"><b style="font-size:20px">${esc(p.name)}</b><div class="t">구성원 ${A.length}명${M.length>A.length?' · 초대 중 '+(M.length-A.length)+'명':''}</div></div>
-  <div class="tabs">${['구성원','세계관','관계','자유 칸'].map((x,i)=>`<button class="b ${i===S.pt?'p':''}" onclick="ptab(${i})">${x}</button>`).join('')}</div>${body}`;}
+  <div class="tabs">${['구성원','세계관','관계','자유 칸','메신저'].map((x,i)=>`<button class="b ${i===S.pt?'p':''}" onclick="ptab(${i})">${x}</button>`).join('')}</div>${body}`;}
 }
+
+/* ---------- 알림 ---------- */
+const ntTotal=()=>(S.nt.inv||0)+Object.values(S.nt.msg||{}).reduce((a,b)=>a+b,0)+(S.nt.cm||[]).length;
+function updateBadges(){const d=$('#dot');if(d)d.classList.toggle('on',ntTotal()>0);}
+async function loadNotif(){if(!S.me)return;try{let t0=+localStorage.getItem('seen_t0');if(!t0){t0=Date.now();localStorage.setItem('seen_t0',t0);}
+ const sc=+localStorage.getItem('seen_cm')||t0,ids=S.items.map(i=>i.id),me=S.me.id;
+ const [iv,m,c]=await Promise.all([sb.from('pot_members').select('id').eq('user_id',me).eq('status','invited'),
+  sb.from('pot_messages').select('pot_id,sender_user,created_at').order('created_at',{ascending:false}).limit(300),
+  ids.length?sb.from('item_comments').select('*').in('item_id',ids).neq('user_id',me).gt('created_at',new Date(sc).toISOString()).order('created_at',{ascending:false}).limit(50):Promise.resolve({data:[]})]);
+ const seen=JSON.parse(localStorage.getItem('seen_pot')||'{}'),msg={};
+ (m.data||[]).forEach(x=>{if(x.sender_user!==me&&new Date(x.created_at).getTime()>(seen[x.pot_id]||t0))msg[x.pot_id]=(msg[x.pot_id]||0)+1;});
+ const old=ntTotal();S.nt={inv:(iv.data||[]).length,msg,cm:c.data||[]};
+ if(ntTotal()>old&&document.hidden&&'Notification' in window&&Notification.permission==='granted')new Notification('드림 아카이브',{body:'새 소식이 있어요'});
+ if(S.view==='home'||S.view==='pots'){if(S.view==='pots')await loadPots();render();}else updateBadges();}catch(e){}}
+function cmNewModal(){const L=S.nt.cm;modal('새 댓글',L.map(x=>`<div class="c"><div class="t">${esc((S.items.find(i=>i.id===x.item_id)||{}).name||'')} · ${esc(x.nick)}</div><div>${esc(x.body||x.emoji)}</div></div>`).join('')||'<div class="t">새 댓글이 없어요</div>');
+ localStorage.setItem('seen_cm',Date.now());S.nt.cm=[];render();}
+async function togglePin(){await saveData(true);const it=S.cur,d=structuredClone(it.data||{});d.pin=!d.pin;
+ const {error}=await sb.from('items').update({data:d}).eq('id',it.id);if(error)return ts('바꾸지 못했어요');it.data=d;render();ts(d.pin?'맨 위에 고정했어요':'고정을 풀었어요');}
+
+/* ---------- 팟 메신저 (롤플레잉) ---------- */
+async function loadMsgs(){const r=await sb.from('pot_messages').select('*').eq('pot_id',S.pot.id).order('created_at',{ascending:false}).limit(300);S.msgs=(r.data||[]).reverse();}
+function markSeen(){const sn=JSON.parse(localStorage.getItem('seen_pot')||'{}');sn[S.pot.id]=Date.now();localStorage.setItem('seen_pot',JSON.stringify(sn));if(S.nt.msg[S.pot.id]){delete S.nt.msg[S.pot.id];updateBadges();}}
+const msgBottom=()=>{const e=$('#msgs');if(e)e.scrollTop=e.scrollHeight;};
+function msgState(A){const mine=A.filter(m=>m.user_id===S.me.id);if(!mine.some(m=>m.id===S.as))S.as=(mine[0]||{}).id;if(S.room&&(S.room===S.as||!A.some(m=>m.id===S.room)))S.room='';return mine;}
+function dotFor(room){const t=S.rs[S.as+'|'+room]||S.prevSeen||0;return S.msgs.some(x=>x.sender_user!==S.me.id&&new Date(x.created_at).getTime()>t&&(room?(x.from_member===room&&x.to_member===S.as):!x.to_member))?' ●':'';}
+function mHead(){const A=S.pm.filter(m=>m.pot_id===S.pot.id&&m.status==='accepted'),mine=msgState(A),others=A.filter(m=>m.id!==S.as);
+ return `<div class="t">지금 말하는 캐릭터</div><div class="tabs">${mine.map(m=>`<button class="b ${S.as===m.id?'p':''}" onclick="setAs('${m.id}')">${esc(m.item_name)}</button>`).join('')}</div><div class="t">대화방 (단체 또는 1:1)</div><div class="tabs"><button class="b ${!S.room?'p':''}" onclick="setRoom('')">단체${dotFor('')}</button>${others.map(m=>`<button class="b ${S.room===m.id?'p':''}" onclick="setRoom('${m.id}')">${esc(m.item_name)}${dotFor(m.id)}</button>`).join('')}</div>`;}
+function msgsHtml(){const L=S.msgs.filter(x=>S.room?((x.from_member===S.as&&x.to_member===S.room)||(x.from_member===S.room&&x.to_member===S.as)):!x.to_member);
+ return L.map(x=>{const mine=x.sender_user===S.me.id;return `<div style="display:flex;flex-direction:column;align-items:${mine?'flex-end':'flex-start'}"><span class="t">${esc(x.from_name)} · ${new Date(x.created_at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}</span><div style="max-width:80%;padding:8px 12px;border-radius:14px;background:${mine?'var(--acc)':'var(--soft)'};color:${mine?'var(--oa)':'var(--ink)'};white-space:pre-wrap;font-size:14px">${esc(x.body)}</div></div>`;}).join('')||'<div class="t">아직 메시지가 없어요. 첫 대사를 보내 보세요</div>';}
+function msgrView(A){const mine=msgState(A);if(!mine.length)return '<div class="t">내 드림이나 자캐가 팟에 들어와 있어야 그 캐릭터로 메시지를 보낼 수 있어요. 구성원 탭에서 내 항목을 넣어 주세요.</div>';
+ return `<div class="c" id="mhead" style="display:flex;flex-direction:column;gap:6px">${mHead()}</div><div id="msgs" class="c" style="height:320px;overflow:auto;display:flex;flex-direction:column;gap:8px">${msgsHtml()}</div>
+ <div class="r"><textarea id="mi" class="in" style="background:var(--card);padding:10px 14px;min-height:44px;flex:1" rows="1" maxlength="500" placeholder="${S.room?'1:1 메시지 보내기':'단체방에 보내기'}"></textarea><button class="b p" style="flex:0 0 auto" onclick="sendMsg()">보내기</button></div>`;}
+function mUI(){const h=$('#mhead'),e=$('#msgs');if(h)h.innerHTML=mHead();if(e){e.innerHTML=msgsHtml();e.scrollTop=e.scrollHeight;}const t=$('#mi');if(t)t.placeholder=S.room?'1:1 메시지 보내기':'단체방에 보내기';}
+function setAs(id){S.as=id;S.room='';S.rs[id+'|']=Date.now();mUI();}
+function setRoom(id){S.room=id;S.rs[S.as+'|'+id]=Date.now();mUI();}
+async function refreshMsgs(){if(S.view!=='pot'||S.pt!==4||!$('#msgs')){clearInterval(S.mp);return;}
+ const n=S.msgs.length;await loadMsgs();markSeen();const e=$('#msgs');if(!e)return;
+ if(S.msgs.length!==n){const near=e.scrollHeight-e.scrollTop-e.clientHeight<80;S.rs[S.as+'|'+(S.room||'')]=Date.now();e.innerHTML=msgsHtml();$('#mhead').innerHTML=mHead();if(near)e.scrollTop=e.scrollHeight;}}
+async function sendMsg(){const v=$('#mi').value.trim();if(!v)return;const m=S.pm.find(x=>x.id===S.as);if(!m)return ts('말할 캐릭터를 골라 주세요');
+ const {error}=await sb.from('pot_messages').insert({pot_id:S.pot.id,from_member:S.as,to_member:S.room||null,from_name:m.item_name,body:v});
+ if(error)return ts('보내지 못했어요: '+error.message);$('#mi').value='';S.rs[S.as+'|'+(S.room||'')]=Date.now();await loadMsgs();mUI();}
 
 /* ---------- 펫 ---------- */
 const PK=[['dog','개','🐶','멍멍!'],['cat','고양이','🐱','냐옹~'],['chick','병아리','🐥','삐약!'],['rabbit','토끼','🐰','킁킁!']];
@@ -373,9 +427,9 @@ function V(){const v=S.view;const x=V2(v);if(x!==undefined)return x;const y=V3(v
  <div class="r"><button class="b ${up?'':'p'}" onclick="S.mode='in';render()">로그인</button><button class="b ${up?'p':''}" onclick="S.mode='up';render()">회원가입</button></div>
  <input id="em" class="in" type="email" placeholder="이메일" autocomplete="email"><input id="pw" class="in" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="${up?'new-password':'current-password'}">
  ${up?'<input id="nk" class="in" placeholder="닉네임 (친구가 이 이름으로 찾아요)">':''}<button class="b p" onclick="doAuth()">${up?'회원가입':'로그인'}</button></div>`;}
- if(v==='home')return `<button class="b p" style="height:104px;text-align:left;font-size:22px;padding:18px" onclick="lst('dream')">드림 · 페어<div style="font-size:13px;font-weight:400;margin-top:6px">드림주 x 드림캐 / 커미션 백업</div></button>
- <button class="b" style="height:104px;text-align:left;font-size:22px;padding:18px;background:var(--card);font-weight:700" onclick="lst('char')">자캐<div style="font-size:13px;font-weight:400;margin-top:6px;color:var(--mute)">기본 정보 · 설정 · AU · 커미션</div></button>${homeExtra()}`;
- if(v==='dreams'||v==='chars')return `<h1>${S.kind==='dream'?'드림':'자캐'}</h1><input class="in" placeholder="${S.kind==='dream'?'해시태그 또는 페어명으로 검색':'해시태그로 검색'}" oninput="search(this.value)"><div class="g2" id="grid">${grid()}</div>`;
+ if(v==='home')return `<button class="b p" style="height:120px;text-align:left;font-size:22px;padding:18px" onclick="lst('dream')">드림 · 페어<div style="font-size:13px;font-weight:400;margin-top:6px">드림주 x 드림캐 / 커미션 백업</div></button>
+ <button class="b" style="height:120px;text-align:left;font-size:22px;padding:18px;background:var(--card);font-weight:700" onclick="lst('char')">자캐<div style="font-size:13px;font-weight:400;margin-top:6px;color:var(--mute)">기본 정보 · 설정 · AU · 커미션</div></button>${homeExtra()}`;
+ if(v==='dreams'||v==='chars')return `<h1>${S.kind==='dream'?'드림':'자캐'}</h1><input class="in" placeholder="${S.kind==='dream'?'해시태그 또는 페어명으로 검색':'해시태그로 검색'}" oninput="search(this.value)"><div id="flt" style="display:flex;flex-direction:column;gap:8px">${fltHtml()}</div><div class="g2" id="grid">${grid()}</div>`;
  if(v==='add')return `<h1>${S.kind==='dream'?'드림':'자캐'} 추가</h1><input id="an" class="in" placeholder="이름"><div class="c"><div class="t">디데이 시작일</div><input id="ad" type="date" class="in" style="background:transparent;padding:0;min-height:36px"></div>
  ${S.kind==='dream'?'<input id="ap" class="in" placeholder="페어명 (예: 하늘 x 노아)">':''}<input id="ah" class="in" placeholder="해시태그 (예: #현대AU #힐링)">
  <label class="c t pk">대표 사진 올리기<input id="af" type="file" accept="image/*" hidden onchange="prev(this)"></label>
@@ -385,7 +439,7 @@ function V(){const v=S.view;const x=V2(v);if(x!==undefined)return x;const y=V3(v
   else if(tb[0]==='커미션')body=commView();else if(tb[0]==='타임라인')body=tlView(d);else if(tb[0]==='댓글')body=cmView();
   else body=tb[1].map(x=>`<div class="c"><div class="t">${x}</div><textarea class="in" data-k="${esc(tb[0]+'|'+x)}">${esc((d.sec||{})[tb[0]+'|'+x]||'')}</textarea></div>`).join('');
   return `<div class="r"><button class="b" onclick="saveData(true);lst('${it.kind}')">← 목록</button><button class="b" onclick="togglePub()">${it.is_public?'공개 중':'비공개 중'}</button><button class="b" onclick="editModal()">수정</button><button class="b" onclick="delItem()">삭제</button></div>
-  <div class="cv im" style="background:${cg(it)}">${im(it)}<div style="position:absolute;inset:0;background:linear-gradient(transparent 40%,rgba(0,0,0,.45))"></div><div style="position:relative;display:flex;flex-direction:column"><b style="font-size:22px">${esc(it.name)}</b><span>${dday(it.started_on)} ${it.kind==='dream'&&it.pair_name?'· '+esc(it.pair_name):''}</span><span style="font-size:12px">${esc(it.hashtags)}</span></div></div>
+  <div class="cv im" style="background:${cg(it)}">${im(it)}<button aria-label="고정" class="b" style="position:absolute;top:10px;right:10px;z-index:2;min-height:36px;width:36px;padding:0;border-radius:50%;font-size:18px" onclick="togglePin()">${isPin(it)?'★':'☆'}</button><div style="position:absolute;inset:0;background:linear-gradient(transparent 40%,rgba(0,0,0,.45))"></div><div style="position:relative;display:flex;flex-direction:column"><b style="font-size:22px">${esc(it.name)}</b><span>${dday(it.started_on)} ${it.kind==='dream'&&it.pair_name?'· '+esc(it.pair_name):''}</span><span style="font-size:12px">${esc(it.hashtags)}</span></div></div>
   <div class="tabs">${T.map((x,i)=>`<button class="b ${i===S.tab?'p':''}" onclick="tab(${i})">${x[0]}</button>`).join('')}</div>${body}${tb[0]==='커미션'||tb[0]==='댓글'?'':'<button class="b p" onclick="saveData()">저장</button>'}`;}
  if(v==='profile')return `<div class="row"><h1>프로필</h1><button class="b p" onclick="profModal()">프로필 꾸미기</button></div><div class="c" style="padding:0;overflow:hidden"><div class="im" style="height:110px;background:${grad('#D9C7F5')}">${S.banner?`<img src="${esc(pub(S.banner))}" alt="" onerror="this.remove()">`:''}</div><div style="padding:0 14px;margin-top:-30px;position:relative"><div class="av" style="background:${grad('#B8A6E8')}">${S.avatar?`<img src="${esc(pub(S.avatar))}" alt="" onerror="this.remove()">`:''}</div><div><b>${esc(S.nick)}</b><div class="t">드림 ${S.items.filter(i=>i.kind==='dream').length}개 · 자캐 ${S.items.filter(i=>i.kind==='char').length}개 · 친구 ${S.friends.length}명</div></div></div>
  <div style="padding:6px 14px 14px"><div style="white-space:pre-wrap;font-size:14px">${esc(S.bio)||'<span class="t">한 줄 소개를 적어 보세요</span>'}</div></div></div><div class="row"><b>친구</b><button class="b" onclick="friendModal()">+ 친구 추가</button></div>
@@ -398,7 +452,7 @@ function render(){const p=P(),f=FO[S.font],fr=$('#frame'),a=$('#app');
  fr.style.cssText=`--acc:${p.a};--soft:${p.s};--card:${p.card};--ink:${p.ink};--mute:${p.mute};--oa:${p.oa};--bg2:${(TH[S.theme].d||S.dark)?p.card:'#FBF8FF'};font-family:'${f[1]}',sans-serif;color:${p.ink}`;
  a.style.background=p.bg;if(p.sz)a.style.backgroundSize=p.sz;
  const main=['home','dreams','chars','profile'].includes(S.view);
- a.innerHTML=`<div class="hd"><b style="font-size:18px">Dream Archive</b>${S.me?'<div style="display:flex;gap:6px"><button class="b s" onclick="settingsModal()">설정</button><button class="b s" onclick="fbModal()">건의하기</button></div>':''}</div><div class="mn fi">${V()}</div>${main?`<button aria-label="펫" class="b p" style="position:absolute;right:16px;bottom:88px;width:52px;height:52px;padding:0;font-size:24px;border-radius:50%;z-index:10" onclick="petModal()">🐾</button><div class="nav">${[['홈','home'],['드림','dreams'],['자캐','chars'],['프로필','profile']].map(n=>`<button class="b ${S.view===n[1]?'p':''}" onclick="${n[1]==='dreams'?"lst('dream')":n[1]==='chars'?"lst('char')":`go('${n[1]}')`}">${n[0]}</button>`).join('')}</div>`:''}`;}
+ a.innerHTML=`<div class="hd"><b style="font-size:18px">Dream Archive</b>${S.me?'<div style="display:flex;gap:6px"><button class="b s" onclick="settingsModal()">설정</button><button class="b s" onclick="fbModal()">건의하기</button></div>':''}</div><div class="mn fi">${V()}</div>${main?`<button aria-label="펫" class="b p" style="position:absolute;right:16px;bottom:88px;width:52px;height:52px;padding:0;font-size:24px;border-radius:50%;z-index:10" onclick="petModal()">🐾</button><div class="nav">${[['홈','home'],['드림','dreams'],['자캐','chars'],['프로필','profile']].map(n=>`<button class="b ${S.view===n[1]?'p':''}" onclick="${n[1]==='dreams'?"lst('dream')":n[1]==='chars'?"lst('char')":`go('${n[1]}')`}">${n[0]}${n[1]==='home'?`<i class="dot ${ntTotal()?'on':''}" id="dot"></i>`:''}</button>`).join('')}</div>`:''}`;}
 sb.auth.onAuthStateChange(e=>{if(e==='SIGNED_OUT'&&S.me){S.me=null;go('login');}});
 render();boot();
 </script></body></html>
