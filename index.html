@@ -9,8 +9,8 @@ body{display:flex;justify-content:center}
 #frame{position:relative;width:100%;max-width:430px;height:100dvh;overflow:hidden}
 #app{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden}
 h1{margin:0;font-size:22px}
-.hd{display:flex;justify-content:space-between;align-items:center;padding:calc(12px + env(safe-area-inset-top,0px)) 18px 6px}
-.mn{flex:1;overflow:auto;padding:8px 18px 110px;display:flex;flex-direction:column;gap:12px}
+.hd{display:flex;justify-content:space-between;align-items:center;padding:calc(14px + env(safe-area-inset-top,0px)) 22px 8px}
+.mn{flex:1;overflow:auto;padding:16px 22px 120px;display:flex;flex-direction:column;gap:18px}
 .c{background:var(--card);border-radius:16px;padding:12px 14px}
 .b{border:0;border-radius:14px;font-family:inherit;cursor:pointer;min-height:44px;padding:0 12px;background:var(--soft);color:var(--ink);font-size:14px}
 .b:active{transform:scale(.96)}.b.s{min-height:30px;font-size:12px}
@@ -225,10 +225,12 @@ async function restore(el){const f=el.files[0];if(!f||!confirm('백업 파일의
    render();ts('복원했어요');}catch(e){ts('복원하지 못했어요: '+e.message);}}
 
 /* ---------- 홈 ---------- */
-function homeExtra(){const invN=(S.pm||[]).filter(m=>m.user_id===S.me.id&&m.status==='invited').length,now=Date.now(),L=S.items.filter(i=>i.started_on).map(i=>{const n=Math.floor((now-new Date(i.started_on))/864e5)+1,m=Math.ceil(n/100)*100;return{i,m,left:m-n,n};}).filter(x=>x.n>=1).sort((a,b)=>a.left-b.left).slice(0,3);
+function homeExtra(){const invN=(S.pm||[]).filter(m=>m.user_id===S.me.id&&m.status==='invited').length,now=Date.now(),L=S.items.filter(i=>i.started_on).map(i=>{const n=Math.floor((now-new Date(i.started_on))/864e5)+1,m=Math.ceil(n/100)*100;return{i,m,left:m-n,n};}).filter(x=>x.n>=1).sort((a,b)=>a.left-b.left).slice(0,2);
  const rec=S.items.slice(0,3);
- return `<button class="b p" style="height:64px;font-size:18px" onclick="openPots()">팟 만들기 · 초대${invN?' ('+invN+'건 도착)':''}</button><div class="r"><button class="b" onclick="openGal()">갤러리</button><button class="b" onclick="go('anniv')">기념일</button></div><div class="c"><b>다가오는 기념일</b>${L.map(x=>`<div class="row" style="margin-top:6px"><span>${esc(x.i.name)} ${x.m}일</span><span class="t">${x.left?'D-'+x.left:'오늘!'}</span></div>`).join('')||'<div class="t" style="margin-top:4px">디데이를 넣으면 100일 단위 기념일을 알려 줘요</div>'}</div>
- <div class="c"><b>최근 추가</b>${rec.map(i=>`<div class="row" style="margin-top:6px"><span>${esc(i.name)}</span><span class="t">${i.kind==='dream'?'드림':'자캐'}</span></div>`).join('')||'<div class="t" style="margin-top:4px">아직 아무것도 없어요</div>'}</div>`;}
+ return `<button class="b p" style="height:64px;font-size:18px" onclick="openPots()">팟 만들기 · 초대${invN?' ('+invN+'건 도착)':''}</button>
+ <div class="r" style="gap:10px"><button class="b s" style="min-height:36px" onclick="openGal()">갤러리</button><button class="b s" style="min-height:36px" onclick="go('anniv')">기념일</button></div>
+ <div class="c" style="padding:10px 14px"><b style="font-size:13px">다가오는 기념일</b>${L.map(x=>`<div class="row t" style="margin-top:4px"><span>${esc(x.i.name)} ${x.m}일</span><span>${x.left?'D-'+x.left:'오늘!'}</span></div>`).join('')||'<div class="t" style="margin-top:4px">디데이를 넣으면 100일 단위 기념일을 알려 줘요</div>'}</div>
+ <div class="c" style="padding:12px 14px"><b>최근 추가</b>${rec.map(i=>`<div class="row" style="margin-top:8px"><span>${esc(i.name)}</span><span class="t">${i.kind==='dream'?'드림':'자캐'}</span></div>`).join('')||'<div class="t" style="margin-top:4px">아직 아무것도 없어요</div>'}</div>`;}
 
 /* ---------- 프로필 꾸미기 ---------- */
 const bgOf=p=>p?`background:url('${esc(pub(p))}') center/cover;color:#fff;text-shadow:0 1px 4px #000`:'';
@@ -371,8 +373,8 @@ function V(){const v=S.view;const x=V2(v);if(x!==undefined)return x;const y=V3(v
  <div class="r"><button class="b ${up?'':'p'}" onclick="S.mode='in';render()">로그인</button><button class="b ${up?'p':''}" onclick="S.mode='up';render()">회원가입</button></div>
  <input id="em" class="in" type="email" placeholder="이메일" autocomplete="email"><input id="pw" class="in" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="${up?'new-password':'current-password'}">
  ${up?'<input id="nk" class="in" placeholder="닉네임 (친구가 이 이름으로 찾아요)">':''}<button class="b p" onclick="doAuth()">${up?'회원가입':'로그인'}</button></div>`;}
- if(v==='home')return `<button class="b p" style="height:130px;text-align:left;font-size:22px;padding:18px" onclick="lst('dream')">드림 · 페어<div style="font-size:13px;font-weight:400;margin-top:6px">드림주 x 드림캐 / 커미션 백업</div></button>
- <button class="b" style="height:130px;text-align:left;font-size:22px;padding:18px;background:var(--card);font-weight:700" onclick="lst('char')">자캐<div style="font-size:13px;font-weight:400;margin-top:6px;color:var(--mute)">기본 정보 · 설정 · AU · 커미션</div></button>${homeExtra()}`;
+ if(v==='home')return `<button class="b p" style="height:104px;text-align:left;font-size:22px;padding:18px" onclick="lst('dream')">드림 · 페어<div style="font-size:13px;font-weight:400;margin-top:6px">드림주 x 드림캐 / 커미션 백업</div></button>
+ <button class="b" style="height:104px;text-align:left;font-size:22px;padding:18px;background:var(--card);font-weight:700" onclick="lst('char')">자캐<div style="font-size:13px;font-weight:400;margin-top:6px;color:var(--mute)">기본 정보 · 설정 · AU · 커미션</div></button>${homeExtra()}`;
  if(v==='dreams'||v==='chars')return `<h1>${S.kind==='dream'?'드림':'자캐'}</h1><input class="in" placeholder="${S.kind==='dream'?'해시태그 또는 페어명으로 검색':'해시태그로 검색'}" oninput="search(this.value)"><div class="g2" id="grid">${grid()}</div>`;
  if(v==='add')return `<h1>${S.kind==='dream'?'드림':'자캐'} 추가</h1><input id="an" class="in" placeholder="이름"><div class="c"><div class="t">디데이 시작일</div><input id="ad" type="date" class="in" style="background:transparent;padding:0;min-height:36px"></div>
  ${S.kind==='dream'?'<input id="ap" class="in" placeholder="페어명 (예: 하늘 x 노아)">':''}<input id="ah" class="in" placeholder="해시태그 (예: #현대AU #힐링)">
