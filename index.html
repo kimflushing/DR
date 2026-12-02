@@ -179,17 +179,14 @@ async function saveComm(){try{const c=S.cm,paths=[...c.image_paths];for(const f 
 async function delComm(){await sb.from('commissions').delete().eq('id',S.cm.id);await loadComm();closeModal();render();ts('삭제했어요');}
 
 /* ---------- 설정값 ---------- */
-S.dark=+localStorage.getItem('dk')||0;S.pin=localStorage.getItem('pin')||'';S.locked=!!S.pin;S.pots=[];S.pm=[];S.gal=[];S.nt={inv:0,fr:0,msg:{},cm:[]};S.rec=/type=recovery/.test(location.hash);S.rin=[];S.rout=[];S.rnick={};S.msgs=[];S.rs={};S.sort='new';S.tag='';S.room='';
+S.dark=+localStorage.getItem('dk')||0;S.pin=localStorage.getItem('pin')||'';S.locked=!!S.pin;S.pots=[];S.pm=[];S.nt={inv:0,fr:0,msg:{},cm:[]};S.rec=/type=recovery/.test(location.hash);S.rin=[];S.rout=[];S.rnick={};S.msgs=[];S.rs={};S.sort='new';S.tag='';S.room='';
 
 /* ---------- 타임라인 ---------- */
 function tlRow(r){return `<div class="c tl"><input type="date" class="in" style="background:transparent;padding:0;min-height:34px" value="${esc(r.d||'')}"><input class="in tt" style="background:transparent;padding:0;font-weight:700" placeholder="사건 제목" value="${esc(r.t||'')}"><textarea class="in" placeholder="내용">${esc(r.b||'')}</textarea></div>`;}
 function tlView(d){const L=(d.tl||[]).slice().sort((a,b)=>(a.d||'').localeCompare(b.d||''));
  return `<div id="tll" style="display:flex;flex-direction:column;gap:10px">${(L.length?L:[{}]).map(tlRow).join('')}</div><button class="b" onclick="$('#tll').insertAdjacentHTML('beforeend',tlRow({}))">+ 사건 추가</button><div class="t">제목과 내용을 모두 지우고 저장하면 그 사건이 삭제돼요.</div>`;}
 
-/* ---------- 갤러리 / 기념일 ---------- */
-async function openGal(){const ids=S.items.map(i=>i.id),cm=ids.length?((await sb.from('commissions').select('*').in('item_id',ids)).data||[]):[];
- S.gal=[...S.items.filter(i=>i.cover_path).map(i=>({p:i.cover_path,t:i.name})),...cm.flatMap(c=>c.image_paths.map(p=>({p,t:((S.items.find(i=>i.id===c.item_id)||{}).name||'')+' · 커미션'})))];go('gal');}
-function bigImg(i){const g=S.gal[i];modal(esc(g.t),`<img src="${esc(pub(g.p))}" alt="" style="width:100%;border-radius:12px">`);}
+/* ---------- 기념일 ---------- */
 function annivList(){const now=new Date();now.setHours(0,0,0,0);const out=[];
  S.items.filter(i=>i.started_on).forEach(i=>{const n=Math.floor((now-new Date(i.started_on))/864e5)+1;
   for(let m=Math.ceil(n/100)*100,c=0;c<3;m+=100,c++)out.push({i,l:m+'일',left:m-n});
@@ -201,7 +198,6 @@ function annivAlert(){const t=annivList().filter(x=>x.left<=3)[0];if(!t)return;
 async function notifyOn(){if(!('Notification' in window))return ts('이 브라우저는 알림을 지원하지 않아요');const r=await Notification.requestPermission();ts(r==='granted'?'알림을 켰어요':'알림이 허용되지 않았어요');}
 function V2(v){
  if(v==='lock')return `<div style="padding-top:80px;display:flex;flex-direction:column;gap:14px;align-items:center"><h1>잠겨 있어요</h1><input id="pin" class="in" type="password" inputmode="numeric" maxlength="6" placeholder="비밀번호 (숫자)" style="text-align:center;max-width:220px" onkeydown="if(event.key==='Enter')unlock()"><button class="b p" onclick="unlock()">열기</button></div>`;
- if(v==='gal')return `<div class="row"><h1>갤러리</h1><button class="b" onclick="go('home')">← 홈</button></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">${S.gal.map((g,i)=>`<img src="${esc(pub(g.p))}" alt="" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;cursor:pointer" onclick="bigImg(${i})">`).join('')}</div>${S.gal.length?'':'<div class="t">사진을 올리면 여기에 모여요</div>'}`;
  if(v==='anniv'){const L=annivList().slice(0,20),now=Date.now();return `<div class="row"><h1>기념일</h1><button class="b" onclick="go('home')">← 홈</button></div>${L.map(x=>`<div class="c row"><span><b>${esc(x.i.name)}</b> ${x.l}</span><span class="t">${new Date(now+x.left*864e5).toLocaleDateString('ko-KR')} · ${x.left?'D-'+x.left:'오늘!'}</span></div>`).join('')||'<div class="t">드림이나 자캐에 디데이 시작일을 넣으면 100일 단위와 주년이 나와요</div>'}<button class="b" onclick="notifyOn()">알림 켜기 (사이트를 열었을 때)</button><div class="t">브라우저 알림은 사이트가 열려 있을 때만 떠요. 닫혀 있을 때도 받으려면 별도 푸시 서버가 필요해요.</div>`;}
 }
 
@@ -239,7 +235,7 @@ function homeExtra(){const invN=(S.pm||[]).filter(m=>m.user_id===S.me.id&&m.stat
  const rec=S.items.slice(0,2),pins=S.items.filter(isPin).slice(0,4),nt=S.nt,msgN=Object.values(nt.msg).reduce((a,b)=>a+b,0),
  news=invN||msgN||nt.cm.length||nt.fr?`<div class="c" style="padding:10px 14px;font-size:13px"><b>새 소식</b><div class="tabs" style="margin-top:6px">${nt.fr?`<button class="b s" onclick="toProfile()">친구 요청 ${nt.fr}건</button>`:''}${invN?`<button class="b s" onclick="openPots()">팟 초대 ${invN}건</button>`:''}${msgN?`<button class="b s" onclick="openPots()">팟 새 메시지 ${msgN}개</button>`:''}${nt.cm.length?`<button class="b s" onclick="cmNewModal()">새 댓글 ${nt.cm.length}개</button>`:''}</div></div>`:'',
  pinC=pins.length?`<div class="c" style="padding:10px 14px;font-size:13px"><b>고정한 항목</b><div class="tabs" style="margin-top:6px">${pins.map(i=>`<button class="b s" onclick="openItem('${i.id}')">★ ${esc(i.name)}</button>`).join('')}</div></div>`:'';
- return `${news}${pinC}<button class="b p" style="height:52px;font-size:16px" onclick="openPots()">팟 만들기 · 초대${invN?' ('+invN+'건 도착)':''}</button><div class="r"><button class="b" style="min-height:38px;font-size:13px" onclick="openGal()">갤러리</button><button class="b" style="min-height:38px;font-size:13px" onclick="go('anniv')">기념일</button></div><div class="c" style="padding:10px 14px;font-size:13px"><b>다가오는 기념일</b>${L.map(x=>`<div class="row" style="margin-top:4px"><span>${esc(x.i.name)} ${x.m}일</span><span class="t">${x.left?'D-'+x.left:'오늘!'}</span></div>`).join('')||'<div class="t" style="margin-top:4px">디데이를 넣으면 100일 단위 기념일을 알려 줘요</div>'}</div>
+ return `${news}${pinC}<button class="b p" style="height:52px;font-size:16px" onclick="openPots()">팟 만들기 · 초대${invN?' ('+invN+'건 도착)':''}</button><div class="r"><button class="b" style="min-height:38px;font-size:13px" onclick="go('anniv')">기념일</button></div><div class="c" style="padding:10px 14px;font-size:13px"><b>다가오는 기념일</b>${L.map(x=>`<div class="row" style="margin-top:4px"><span>${esc(x.i.name)} ${x.m}일</span><span class="t">${x.left?'D-'+x.left:'오늘!'}</span></div>`).join('')||'<div class="t" style="margin-top:4px">디데이를 넣으면 100일 단위 기념일을 알려 줘요</div>'}</div>
  <div class="c" style="padding:10px 14px;font-size:13px"><b>최근 추가</b>${rec.map(i=>`<div class="row" style="margin-top:4px"><span>${esc(i.name)}</span><span class="t">${i.kind==='dream'?'드림':'자캐'}</span></div>`).join('')||'<div class="t" style="margin-top:4px">아직 아무것도 없어요</div>'}</div>`;}
 
 /* ---------- 프로필 꾸미기 ---------- */
