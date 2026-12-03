@@ -615,4 +615,7 @@ function closeSv(){$('#sv').innerHTML='';}
 function svOff(){localStorage.setItem('svOff','1');closeSv();ts('설문 안내를 다시 보여주지 않아요');}
 function showSurvey(){if(localStorage.getItem('svOff'))return;$('#sv').innerHTML=`<div class="ov" style="z-index:40;justify-content:center;padding:24px"><div class="sh" style="border-radius:24px;text-align:center;gap:12px;max-height:none"><b style="font-size:18px">설문조사</b><div>간단한 설문조사입니다! 한가하실 경우 해주세요!</div><a class="b p" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="${SURVEY}" target="_blank" rel="noopener noreferrer" onclick="closeSv()">설문 하러 가기</a><div class="r"><button class="b" onclick="svOff()">다시 안 보기</button><button class="b" onclick="closeSv()">닫기</button></div></div></div>`;}
 render();boot();showSurvey();
-</script></body></html>
+</script>
+<script src="./card.js"></script>
+<script src="./agora.js"></script>
+</body></html
