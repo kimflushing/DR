@@ -16,7 +16,7 @@ const rand=t=>{const p=pick(PAIRS);return (t>=3?pick(AD)+' ':'')+p[0]+' '+p[1]+'
 const relT=t=>{const d=Date.now()-new Date(t).getTime();if(d<60e3)return '방금';if(d<3600e3)return Math.floor(d/60e3)+'분 전';if(d<86400e3)return Math.floor(d/3600e3)+'시간 전';return new Date(t).toLocaleDateString('ko-KR');};
 const imgUrl=p=>sb.storage.from('agora').getPublicUrl(p).data.publicUrl;
 function agErr(e,soft){const m=(e&&e.message)||'',miss=/does not exist|schema cache|Could not find/i.test(m);
- ts(miss?'광장 준비가 아직 안 됐어요 (setup4.sql을 실행해 주세요)':m||'문제가 생겼어요');
+ if(miss)alert('광장 준비가 아직 안 됐어요 (setup4.sql을 실행해 주세요)\n\n실제 오류: '+((e&&e.code)||'')+' '+m);else ts(m||'문제가 생겼어요');
  if(!soft&&host&&(miss||/차단된 계정/.test(m)))agClose();return false;}
 /* ---------- 열고 닫기 ---------- */
 function ensureHost(){if(host)return;host=document.createElement('div');host.id='agora';host.style.cssText='position:absolute;inset:0;z-index:15;display:none;flex-direction:column';$('#frame').appendChild(host);}
@@ -51,14 +51,14 @@ window.agPost=async function(){const t=$('#agt').value.trim(),b=$('#agbd').value
  let img=null;try{const f=$('#agf').files[0];if(f)img=await agUpload(f);}catch(e){return ts('사진을 올리지 못했어요');}
  const {error}=await sb.rpc('ag_post_create',{p_board:bd,p_title:t,p_body:b,p_image:img});if(error)return agErr(error,1);
  ts('올렸어요');C.board=bd;await agLoad(true);};
-window.agLike=async function(){const {data,error}=await sb.rpc('ag_like_toggle',{p_post:C.cur.id});if(error)return agErr(error,1);
+window.agLike=async function(){const {data,error}=await sb.rpc('ag_like_toggle',{p_post:C.cur.post_id});if(error)return agErr(error,1);
  C.cur.liked=data;C.cur.likes=Number(C.cur.likes)+(data?1:-1);agRender();};
 window.agCmt=async function(){const v=$('#agc').value.trim();if(!v)return ts('댓글을 적어 주세요');
- const {error}=await sb.rpc('ag_comment_add',{p_post:C.cur.id,p_body:v});if(error)return agErr(error,1);
- const r=await sb.rpc('ag_comments_of',{p_post:C.cur.id});C.cmts=r.data||[];agRender();};
-window.agDelPost=async function(){if(!confirm('이 글을 삭제할까요?'))return;const {error}=await sb.rpc('ag_delete_post',{p_id:C.cur.id});if(error)return agErr(error,1);ts('삭제했어요');C.view='list';await agLoad(true);};
+ const {error}=await sb.rpc('ag_comment_add',{p_post:C.cur.post_id,p_body:v});if(error)return agErr(error,1);
+ const r=await sb.rpc('ag_comments_of',{p_post:C.cur.post_id});C.cmts=r.data||[];agRender();};
+window.agDelPost=async function(){if(!confirm('이 글을 삭제할까요?'))return;const {error}=await sb.rpc('ag_delete_post',{p_id:C.cur.post_id});if(error)return agErr(error,1);ts('삭제했어요');C.view='list';await agLoad(true);};
 window.agDelCmt=async function(id){if(!confirm('이 댓글을 삭제할까요?'))return;const {error}=await sb.rpc('ag_delete_comment',{p_id:id});if(error)return agErr(error,1);
- const r=await sb.rpc('ag_comments_of',{p_post:C.cur.id});C.cmts=r.data||[];agRender();};
+ const r=await sb.rpc('ag_comments_of',{p_post:C.cur.post_id});C.cmts=r.data||[];agRender();};
 window.agReport=function(kind,id){modal('신고하기','<div class="t">신고가 3번 쌓이면 글이 자동으로 숨겨지고, 운영자가 확인해서 규칙을 어겼으면 바로 유저를 차단해요.</div>'+REASONS.map(r=>`<button class="b" onclick="agReportGo('${kind}','${id}','${r}')">${r}</button>`).join(''));};
 window.agReportGo=async function(k,id,r){const {error}=await sb.rpc('ag_report',{p_kind:k,p_target:id,p_reason:r});closeModal();error?agErr(error,1):ts('신고했어요. 확인할게요');};
 /* ---------- 관리 ---------- */
